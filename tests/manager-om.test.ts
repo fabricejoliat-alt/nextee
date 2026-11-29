@@ -16,10 +16,10 @@ const field=(tree:Element,label:string)=>find(tree,n=>n.type==='label'&&textCont
 async function settle(h:ReturnType<typeof coachComponentHarness>){let tree=h.render();for(let n=0;n<4;n++){await flush();tree=h.render();}return tree;}
 const catalog=(club='A',kind='contest')=>({club_id:club,rows:[{id:'c'+club,organization_id:club,title:kind==='contest'?`Concours ${club} {name}`:undefined,name:kind==='tournament'?`Tournoi ${club}`:undefined,contest_date:'2026-10-03',description:'Texte maison {name}',full_ranking:[],version:'version-'+club,is_active:true}],groups:[{id:'g'+club,name:'Group '+club,club_season_id:'s',is_active:true}]});
 const contest=()=>({contest:{id:'cA',organization_id:'A',title:'Concours maison {name}',description:'Description maison',contest_date:'2026-10-03'},version:'version-A',results:[{player_id:'p1',rank:1,note:'Texte maison'}],players:[{id:'p1',first_name:'Player',last_name:'One'},{id:'p2',first_name:'Player',last_name:'Two'}]});
-async function setup(path=catalogPath,options:{kind?:string;rpc?:(name:string,args:any)=>Promise<any>}={}){
+async function setup(path=catalogPath,options:{kind?:string;modules?:Record<string,unknown>;rpc?:(name:string,args:any)=>Promise<any>}={}){
  const calls:any[]=[],scope={clubId:'A',clubs:[{id:'A',name:'Club A'},{id:'B',name:'Club B'}],setClubId:()=>{},loading:false,error:''};
  const selection={useManagerClubSelection:()=>scope};
- const h=coachComponentHarness(path,{props:{kind:options.kind??'contest'},params:{contestId:'cA'},fetch:async()=>Response.json({}),database:{rpc:async(name:string,args:any)=>{calls.push({name,args});return options.rpc?options.rpc(name,args):{data:name==='get_manager_om_data_v1'?catalog(args.p_club_id,args.p_kind):contest(),error:null};}},modules:{'./useManagerClubSelection':selection,'@/components/manager/useManagerClubSelection':selection,'./ManagerClubSelect':{__esModule:true,default:'club-select'},'@/components/manager/ManagerClubSelect':{__esModule:true,default:'club-select'}}});
+ const h=coachComponentHarness(path,{props:{kind:options.kind??'contest'},params:{contestId:'cA'},fetch:async()=>Response.json({}),database:{rpc:async(name:string,args:any)=>{calls.push({name,args});return options.rpc?options.rpc(name,args):{data:name==='get_manager_om_data_v1'?catalog(args.p_club_id,args.p_kind):contest(),error:null};}},modules:{...options.modules,'./useManagerClubSelection':selection,'@/components/manager/useManagerClubSelection':selection,'./ManagerClubSelect':{__esModule:true,default:'club-select'},'@/components/manager/ManagerClubSelect':{__esModule:true,default:'club-select'}}});
  await settle(h);return {h,scope,calls};
 }
 function openForm(h:ReturnType<typeof coachComponentHarness>,kind='contest'){button(h.render(),t(`${kind}.new`)).props.onClick();field(h.render(),t('name')).props.onChange({target:{value:'Nom maison {name}'}});return h.render();}
@@ -98,5 +98,36 @@ test('net and gross inclusion is independent; changing languages updates loaded 
    button(tree,t('net',locale)).props.onClick();tree=x.h.render();let row=find(tree,n=>n.type==='tr'&&textContent(n).includes('one Cup'));assert.ok(textContent(row).includes(t('included',locale)));
    button(tree,t('brut',locale)).props.onClick();tree=x.h.render();row=find(tree,n=>n.type==='tr'&&textContent(n).includes('one Cup'));assert.ok(textContent(row).includes(t('excluded',locale)));
   }assert.equal(x.calls.length,count);
+ }finally{x.h.cleanup();}
+});
+
+test('category rank starts at one and PDF includes the leaders of all four categories in the selected mode',async()=>{
+ const rows=[
+  {...player('one'),age_category:'U12',rank_net:1,rank_brut:3},
+  {...player('two'),age_category:'U12',rank_net:2,rank_brut:2},
+  {...player('three'),age_category:'U18',rank_net:3,rank_brut:1},
+ ];
+ let report:any;
+ let filename='';
+ const x=await setup(rankingPath,{rpc:async()=>({data:{club_id:'A',rows,avatars:[]}}),modules:{
+  './meritReport':{createMeritReport:(input:any)=>{report=input;return {save:(value:string)=>{filename=value;}};}},
+ }});
+ try {
+  find(x.h.render(),n=>n.type==='select').props.onChange({target:{value:'U18'}});
+  const table=find(x.h.render(),n=>n.type==='table');
+  assert.match(textContent(table),/# *1/);
+  assert.match(textContent(table),/Player three/);
+  assert.doesNotMatch(textContent(table),/Player one|Player two/);
+  for(const [mode,leader] of [['net','Player one'],['brut','Player two']]){
+   button(x.h.render(),t(mode)).props.onClick();
+   button(x.h.render(),t('exportPdf')).props.onClick();
+   await settle(x.h);
+   assert.deepEqual(report.categories.map((item:any)=>[item.category,item.name]),[
+    ['U10',undefined],['U12',leader],['U14',undefined],['U18','Player three'],
+   ]);
+   assert.equal(report.mode,t(mode));
+   assert.equal(report.club,'Club A');
+   assert.ok(filename.endsWith(mode+'.pdf'));
+  }
  }finally{x.h.cleanup();}
 });

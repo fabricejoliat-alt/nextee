@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Eye, X } from "lucide-react";
+import { ChevronRight, Download, Eye, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { ListLoadingBlock } from "@/components/ui/LoadingBlocks";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -11,12 +11,16 @@ import ManagerClubSelect from "@/components/manager/ManagerClubSelect";
 import { omBonusSubtitle, omDate, omPoints, omText, omError } from "@/lib/managerOrderOfMerit";
 import styles from "./OrderOfMerit.module.css";
 
+const ageCategories = ["U10", "U12", "U14", "U18"] as const;
+type AgeFilter = "all" | (typeof ageCategories)[number];
+
 type RankingMode = "net" | "brut";
 
 type ProfileAvatar = { id: string; avatar_url: string | null };
 type RankingRow = {
   player_id: string;
   full_name: string;
+  age_category: Exclude<AgeFilter, "all"> | null;
   tournament_points_net: number | string;
   bonus_points_net: number | string;
   total_points_net: number | string;
@@ -90,6 +94,9 @@ export default function ManagerOrderOfMeritPage() {
   const [fromDate, setFromDate] = useState(yearStart);
   const [toDate, setToDate] = useState(today);
   const [mode, setMode] = useState<RankingMode>("net");
+  const [category, setCategory] = useState<AgeFilter>("all");
+  const [exporting, setExporting] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [storedRows, setRows] = useState<RankingRow[]>([]);
   const [avatarByPlayerId, setAvatarByPlayerId] = useState<Record<string, string | null>>({});
   const [storedPlayer, setSelectedPlayer] = useState<RankingRow | null>(null);
@@ -99,7 +106,9 @@ export default function ManagerOrderOfMeritPage() {
   const scope=`${clubId}:${fromDate}:${toDate}`,rankVersion=useRef(0),detailVersion=useRef(0);
   const validDates=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const ready=scope===loadedScope&&!club.loading&&!club.error;
-  const rows=ready?storedRows:[],selectedPlayer=ready?storedPlayer:null;
+  const allRows = ready ? storedRows : [];
+  const rows = category === "all" ? allRows : allRows.filter(row => row.age_category === category);
+  const selectedPlayer = ready ? storedPlayer : null;
   const loadRanking=useCallback(async()=>{
     const token=++rankVersion.current;++detailVersion.current;setSelectedPlayer(null);setDetails([]);setRows([]);setLoadedScope("");setAvatarByPlayerId({});setError(null);
     if(!clubId||!fromDate||!toDate||fromDate>toDate){setRankingLoading(false);return;}
@@ -109,7 +118,7 @@ export default function ManagerOrderOfMeritPage() {
       if(cause)throw cause;
       if(data?.club_id!==clubId||!Array.isArray(data.rows)||!Array.isArray(data.avatars))throw new Error("invalid_response");
       if(token!==rankVersion.current)return;
-      setRows(data.rows);setAvatarByPlayerId(Object.fromEntries((data.avatars as ProfileAvatar[]).map(p=>[p.id,p.avatar_url])));setLoadedScope(scope);
+      setLogoUrl(data.logo_url || null);setRows(data.rows);setAvatarByPlayerId(Object.fromEntries((data.avatars as ProfileAvatar[]).map(p=>[p.id,p.avatar_url])));setLoadedScope(scope);
     }catch(cause){if(token===rankVersion.current){const failure=omError(cause);setError(failure.definite?failure.key:"load");}}
     finally{if(token===rankVersion.current)setRankingLoading(false);}
   },[clubId,fromDate,toDate,scope]);
@@ -184,10 +193,48 @@ export default function ManagerOrderOfMeritPage() {
   }
   useEffect(()=>{void loadRanking();const ranks=rankVersion,detail=detailVersion;return()=>{ranks.current++;detail.current++;};},[loadRanking]);
 
-  const sortedRows = [...rows].sort((a, b) => {
+  const ranked = [...allRows].sort((a, b) => {
     const rankDifference = mode === "net" ? a.rank_net - b.rank_net : a.rank_brut - b.rank_brut;
     return rankDifference || a.full_name.localeCompare(b.full_name, locale);
   });
+  const sortedRows = category === "all" ? ranked : ranked.filter(row => row.age_category === category);
+
+  async function downloadReport(both = false) {
+    if (!ready || exporting) return;
+    setExporting(true);
+    try {
+      const { createMeritReport } = await import("./meritReport");
+      const { reportImage } = await import("./reportImage");
+      const defaultLogo = clubId === "97b6dce7-e904-4751-9184-72d9080a0c68" ? "/images/golf-club-sion-white.png" : clubId === "dba2b375-5cca-4e03-ae8e-1344aaadf0e3" ? "/images/centre-performance-vs-white.png" : null;
+      const logo = await reportImage(logoUrl || defaultLogo, "logo");
+      const modes: RankingMode[] = both ? ["brut", "net"] : [mode];
+      const reports = await Promise.all(modes.map(async reportMode => {
+        const rank = reportMode === "net" ? "rank_net" : "rank_brut";
+        const leaders = [...allRows].sort((a, b) => a[rank] - b[rank]);
+        const categories = await Promise.all(ageCategories.map(async category => {
+          const leader = leaders.find(row => row.age_category === category);
+          return {
+            category,
+            name: leader?.full_name,
+            points: leader ? tr("scorePoints", { n: formatPoints(reportMode === "net" ? leader.total_points_net : leader.total_points_brut) }) : undefined,
+            portrait: leader ? await reportImage(avatarByPlayerId[leader.player_id], "portrait") : undefined,
+          };
+        }));
+        return {
+          title: tr("title"), heading: tr("categoryLeaders"),
+          club: club.clubs.find(item => item.id === clubId)?.name || "",
+          period: `${formatDate(fromDate)} – ${formatDate(toDate)}`,
+          mode: tr(reportMode), empty: tr("emptyCategory"), logo, categories,
+        };
+      }));
+      createMeritReport(both ? reports : reports[0]).save(`ActiviTee-${fromDate}-${toDate}-${modes.join("-")}.pdf`);
+    } catch {
+      setError("export");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const periodLimit = rows[0]?.period_limit ?? 0;
   const tournamentTotal = rows.reduce((sum, row) => sum + numberValue(mode === "net" ? row.tournament_points_net : row.tournament_points_brut), 0);
   const bonusTotal = rows.reduce((sum, row) => sum + numberValue(mode === "net" ? row.bonus_points_net : row.bonus_points_brut), 0);
@@ -200,16 +247,26 @@ export default function ManagerOrderOfMeritPage() {
       {[["rankedPlayers",rows.length],["bestResults",periodLimit||"—"],["tournamentPoints",formatPoints(tournamentTotal)],["bonusPoints",formatPoints(bonusTotal)]].map(([key,value])=><div className={styles.stat} key={key}><span>{tr(String(key))}</span><b>{ready?value:"—"}</b></div>)}
     </section>
     <section className={styles.panel}>
-      <div className={styles.panelHeader}><div><h2>{tr("title")}</h2>{ready?<p>{tr("rankedCount",{n:rows.length})}</p>:null}</div><button type="button" className={styles.secondary} disabled={rankingLoading||club.loading||!clubId||!validDates} onClick={()=>void loadRanking()}>{tr("retry")}</button></div>
-      <div className={styles.toolbar}>
+      <div className={styles.panelHeader}><div><h2>{tr("title")}</h2>{ready?<p>{tr("rankedCount",{n:rows.length})}</p>:null}</div><div className={styles.actions}><button type="button" className={styles.primary} disabled={!ready || !allRows.length || exporting} onClick={()=>void downloadReport()}><Download size={15}/>{tr("exportPdf")}</button><button type="button" className={styles.secondary} disabled={!ready || !allRows.length || exporting} onClick={()=>void downloadReport(true)}>{tr("brut")} + {tr("net")} · {"PDF"}</button><button type="button" className={styles.secondary} disabled={rankingLoading||club.loading||!clubId||!validDates} onClick={()=>void loadRanking()}>{tr("retry")}</button></div></div>
+      <div className={`${styles.toolbar} ${styles.rankingToolbar}`}>
         <label className={styles.field}><span>{tr("from")}</span><input type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></label>
         <label className={styles.field}><span>{tr("to")}</span><input type="date" min={fromDate||undefined} value={toDate} onChange={e=>setToDate(e.target.value)}/></label>
+        <label className={styles.field}><span>{tr("ageCategory")}</span>
+          <select value={category} onChange={event => {
+            setCategory(event.target.value as AgeFilter);
+            detailVersion.current++;
+            setSelectedPlayer(null);
+          }}>
+            <option value="all">{tr("allCategories")}</option>
+            {ageCategories.map(age => <option key={age} value={age}>{age}</option>)}
+          </select>
+        </label>
         <div className={styles.segmented} role="group" aria-label={tr("mode")}>{(["net","brut"] as const).map(m=><button type="button" key={m} className={`${styles.segment} ${mode===m?styles.segmentActive:""}`} aria-pressed={mode===m} onClick={()=>setMode(m)}>{tr(m)}</button>)}</div>
       </div>
       <ManagerClubSelect clubs={club.clubs} clubId={clubId} onChange={club.setClubId}/>
-      {club.loading||rankingLoading?<ListLoadingBlock label={tr("loading")}/>:!ready?null:!rows.length?<div className={styles.empty}>{tr("noPoints")}</div>:<div className={styles.tableWrap}><table className={styles.table}>
-        <thead><tr>{["rank","player","tournaments","bonus","total","actions"].map(k=><th key={k} scope="col">{tr(k)}</th>)}</tr></thead><tbody>{sortedRows.map(row=><tr key={row.player_id}>
-          <td data-label={tr("rank")}><span className={styles.rank}>#{mode==="net"?row.rank_net:row.rank_brut}</span></td>
+      {club.loading||rankingLoading?<ListLoadingBlock label={tr("loading")}/>:!ready?null:!rows.length?<div className={styles.empty}>{tr(category === "all" ? "noPoints" : "emptyCategory")}</div>:<div className={styles.tableWrap}><table className={styles.table}>
+        <thead><tr>{["rank","player","tournaments","bonus","total","actions"].map(k=><th key={k} scope="col">{tr(k)}</th>)}</tr></thead><tbody>{sortedRows.map((row,index)=><tr key={row.player_id}>
+          <td data-label={tr("rank")}><span className={styles.rank}>#{category !== "all" ? index + 1 : mode==="net"?row.rank_net:row.rank_brut}</span></td>
           <td data-label={tr("player")}><div className={styles.playerCell}><span className={styles.avatar} aria-hidden="true" style={avatarByPlayerId[row.player_id]?{backgroundImage:`url(${avatarByPlayerId[row.player_id]})`}:undefined}>{avatarByPlayerId[row.player_id]?null:initialsFromName(row.full_name)}</span><b>{row.full_name}</b></div></td>
           <td data-label={tr("tournaments")}>{formatPoints(mode==="net"?row.tournament_points_net:row.tournament_points_brut)}</td>
           <td data-label={tr("bonus")}>{formatPoints(mode==="net"?row.bonus_points_net:row.bonus_points_brut)}</td>

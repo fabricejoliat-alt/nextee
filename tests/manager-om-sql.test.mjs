@@ -119,6 +119,21 @@ test('Manager OM transactional writes in PostgreSQL',{skip:!runtime&&'Set MANAGE
   const ranking=await rpc('select get_manager_om_ranking_v1($1,$2,$3,null) data',[id(1),'2026-08-01','2026-08-31']);assert.equal(ranking.club_id,id(1));assert.equal(ranking.rows.length,1);assert.equal(Number(ranking.rows[0].bonus_points_net),1005);assert.equal(ranking.avatars[0].id,id(4));
   await query("delete from om_bonus_entries where bonus_type='manual_adjustment'");
  });
+ await t.test('merit age bands use the closing calendar year and preserve the authorized ranking',async()=>{
+  await db.exec(`create table public.organization_settings(organization_id uuid primary key, settings jsonb);
+   alter table profiles add column birth_date date;
+   alter function get_manager_om_ranking_v1(uuid,date,date,uuid) rename to get_manager_om_ranking_v1_business;
+   create function legal_required_direct_access(uuid) returns boolean language sql as $$select true$$;`);
+  await db.exec(read('migrations/20261225_manager_om_age_categories.sql'));
+  await query("insert into om_bonus_entries(organization_id,player_id,bonus_type,points_net,occurred_on) values($1,$2,'manual_adjustment',1,'2026-01-01')",[id(1),id(4)]);
+  for (const [age,category] of [[0,'U10'],[10,'U10'],[11,'U12'],[12,'U12'],[13,'U14'],[14,'U14'],[15,'U18'],[18,'U18'],[19,null],[-1,null],[null,null]]) {
+   await query('update profiles set birth_date=$1 where id=$2',[age===null?null:`${2026-age}-12-31`,id(4)]);
+   const result=await rpc('select get_manager_om_ranking_v1($1,$2,$3,null) data',[id(1),'2025-12-01','2026-01-01']);
+   assert.equal(result.rows[0].age_category,category);
+   assert.equal(result.rows[0].total_points_net,1);
+   assert.ok(!('birth_date' in result.rows[0]));
+  }
+ });
  await t.test('authenticated clients cannot bypass validated writes or forge podium points',async()=>{
   const c=await create();await publish(c,rankings);await db.exec('set role authenticated');
   await assert.rejects(query('delete from om_internal_contests where id=$1',[c]),/permission denied/);
