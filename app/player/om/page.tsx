@@ -244,12 +244,11 @@ export default function PlayerOrderOfMeritPage() {
       setAvatarByPlayerId({});
       return;
     }
-    const profilesRes = await supabase.from("profiles").select("id,avatar_url").in("id", playerIds);
-    if (profilesRes.error) throw new Error(profilesRes.error.message);
     const nextMap: Record<string, string | null> = {};
-    ((profilesRes.data ?? []) as ProfileAvatarRow[]).forEach((p) => {
-      nextMap[p.id] = p.avatar_url ?? null;
-    });
+    for (let start = 0; start < playerIds.length; start += 100) {
+      const profiles = await supabase.from("profiles").select("id,avatar_url").in("id", playerIds.slice(start, start + 100));
+      for (const profile of (profiles.data ?? []) as ProfileAvatarRow[]) nextMap[profile.id] = profile.avatar_url ?? null;
+    }
     setAvatarByPlayerId(nextMap);
   }
 

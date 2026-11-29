@@ -50,13 +50,15 @@ export default function PlayerHomeMerit({ context }: { context: {
   }, [organizationKey]);
 
   useEffect(() => {
-    if (!enabled || !organizationId) return;
+    if (!enabled || !organizationId || !context?.userId) return;
     const controller = new AbortController();
     const load = async () => {
       try {
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
         const rows = await playerMeritRead<RankingRow>(organizationId, `${today.slice(0, 4)}-01-01`, today, controller.signal);
-        const avatarResult = rows.length ? await supabase.from("profiles").select("id,avatar_url").in("id", rows.map(row => row.player_id)) : null;
+        const previewIds = [...new Set((["net", "brut"] as const).flatMap(mode =>
+          playerMeritPreview(rows, context.userId, mode).map(row => row.player_id)))];
+        const avatarResult = previewIds.length ? await supabase.from("profiles").select("id,avatar_url").in("id", previewIds) : null;
         if (!controller.signal.aborted) setResult({ key: requestKey, rows, avatars: Object.fromEntries((avatarResult?.data ?? []).map(row => [row.id, row.avatar_url])), error: false });
       } catch {
         if (!controller.signal.aborted) setResult({ key: requestKey, rows: [], avatars: {}, error: true });
@@ -64,7 +66,7 @@ export default function PlayerHomeMerit({ context }: { context: {
     };
     void load();
     return () => controller.abort();
-  }, [enabled, organizationId, requestKey]);
+  }, [enabled, organizationId, requestKey, context?.userId]);
 
   const current = result?.key === requestKey ? result : null;
   const preview = useMemo(() => playerMeritPreview(current?.rows ?? [], context?.userId ?? "", mode), [current, context?.userId, mode]);
