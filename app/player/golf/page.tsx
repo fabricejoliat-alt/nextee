@@ -1,5 +1,5 @@
 "use client";
-import { pickTrainingVolumeTarget, objectiveForMonth, trainingHandicapForDate } from "@/lib/trainingVolumeReference";
+import { pickTrainingVolumeTarget, objectiveForMonth, trainingHandicapForDate, trainingReferenceForWeek } from "@/lib/trainingVolumeReference";
 import { useTrainingDurationDisplay } from "@/components/golf/TrainingDurationPreference";
 import { useRetainedLoading } from "@/lib/useRetainedLoading";
 
@@ -1883,6 +1883,12 @@ export default function GolfDashboardPage() {
     };
   }, [holeAgg, prevHoleAgg, prevRange]);
 
+  const weeklyReference = useMemo(() => ({
+    currentHandicap: playerHandicap,
+    handicapHistory: handicapHistory.map(row => ({ effectiveDate: row.effective_date, value: row.value })),
+    configs: trainingVolumeConfigs.map(({ rows, seasonMonths, offseasonMonths }) => ({ targets: rows, seasonMonths, offseasonMonths })),
+  }), [playerHandicap, handicapHistory, trainingVolumeConfigs]);
+
   const overviewWeekSeries = useMemo(() => {
     if (!fromDate || !toDate) return [];
     const start = weekStartMonday(new Date(`${fromDate}T12:00:00`));
@@ -1899,22 +1905,16 @@ export default function GolfDashboardPage() {
         if (time < cursor.getTime() || time >= weekEnd.getTime()) return sum;
         return sum + (isPerformanceEnabled ? (sessionMinutes.get(session.id) ?? Number(session.total_minutes ?? 0)) : Number(session.total_minutes ?? 0));
       }, 0);
-      const objective = trainingVolumeConfigs.length > 0
-        ? trainingVolumeConfigs.reduce((maximum, config) => {
-            const target = pickTrainingVolumeTarget(handicapForDate(week), config.rows);
-            const month = cursor.getMonth() + 1;
-            return Math.max(maximum, objectiveForMonth(target, config.seasonMonths, config.offseasonMonths, month));
-          }, 0)
-        : weeklyObjectiveMinutes;
+      const objective = trainingReferenceForWeek(week, weeklyReference).minutes;
       rows.push({
         week,
         weekLabel: new Intl.DateTimeFormat(dateLocale, { day: "2-digit", month: "2-digit" }).format(cursor),
         minutes,
-        objective: objective > 0 ? objective : null,
+        objective,
       });
     }
     return rows;
-  }, [dateLocale, fromDate, handicapForDate, isPerformanceEnabled, items, sessions, toDate, trainingVolumeConfigs, weeklyObjectiveMinutes]);
+  }, [dateLocale, fromDate, isPerformanceEnabled, items, sessions, toDate, weeklyReference]);
 
   const overviewObjective = useMemo(
     () => overviewWeekSeries.reduce((sum, row) => sum + Number(row.objective ?? 0), 0),

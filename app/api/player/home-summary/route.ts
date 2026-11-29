@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     const personalChecks = await timing.measure("personal_access", () => Promise.all(orgIds.map(id => canReadPlayerHistory(db, access.actorUserId, playerId, id))));
     const canReadPersonal = personalChecks.some(Boolean);
     const sessionScope = canReadPersonal ? personalOrOrganizationFilter("club_id", orgIds) : `club_id.in.(${orgIds.join(",")})`;
-    const [sessions, attendees, targets, settings, performance, seasons] = await timing.measure("history", () => Promise.all([
+    const [sessions, attendees, targets, settings, performance, seasons, history] = await timing.measure("history", () => Promise.all([
       readRows<HomeHistorySession>((from, to) => db.from("training_sessions")
         .select("id,start_at,total_minutes,motivation,difficulty,satisfaction,session_type,club_event_id")
         .eq("user_id", playerId).or(sessionScope).order("id").range(from, to)),
@@ -59,6 +59,9 @@ export async function GET(req: NextRequest) {
       db.from("club_members").select("id").eq("user_id", playerId).eq("role", "player")
         .eq("is_active", true).eq("is_performance", true).in("club_id", orgIds).limit(1),
       db.from("club_seasons").select("club_id,starts_on,ends_on,is_current").in("club_id",orgIds).order("starts_on",{ascending:false}),
+      canReadPersonal ? readRows<{ effective_date: string; value: number }>((from, to) => db.from("player_handicap_history")
+        .select("effective_date,value").eq("user_id", playerId)
+        .order("effective_date", { ascending: false }).order("id").range(from, to)) : [],
     ]));
     for (const result of [targets, settings, performance, seasons]) if (result.error) throw result.error;
     const sessionIds = sessions.map(session => session.id);
@@ -81,7 +84,8 @@ export async function GET(req: NextRequest) {
     const volumeConfigs = orgIds.map(organizationId => ({ organizationId,
       rows: (targets.data ?? []).filter(row => row.organization_id === organizationId),
       settings: (settings.data ?? []).find(row => row.organization_id === organizationId) ?? null }));
-    return NextResponse.json({ ...summary, volumeConfigs }, { headers: { ...legalNoStore, ...timing.headers() } });
+    const handicapHistory = history.map(row => ({ effectiveDate: row.effective_date, value: row.value }));
+    return NextResponse.json({ ...summary, volumeConfigs, handicapHistory }, { headers: { ...legalNoStore, ...timing.headers() } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Server error" },
       { status: playerAccessErrorStatus(error), headers: { ...legalNoStore, ...timing.headers() } });

@@ -50,3 +50,14 @@ test("Player fallbacks retain the earliest historical handicap, first target and
   assert.deepEqual(managerTrainingVolumeSeries(range, [], config).map(row => row.objective), [600, 600, 600]);
   assert.equal(reference.calculateWeeklyTrainingObjective(range, config).minutes, 1800);
 });
+
+test("November's monthly recommendation includes the October Monday and the November 30 week", () => {
+  const range = { from: "2026-11-01", to: "2026-11-30" };
+  const config = { ...objective, configs: [{ ...objective.configs[0], seasonMonths: [11], offseasonMonths: [10],
+    targets: [{ ...objective.configs[0].targets[0], minutes_offseason: 480, minutes_inseason: 600 }] }] };
+  const weeks = managerTrainingVolumeSeries(range, [], config);
+  assert.deepEqual(weeks.map(row => row.objective), [480, 600, 600, 600, 600, 600]);
+  const minutes = reference.calculateWeeklyTrainingObjective(range, config).minutes;
+  assert.equal(minutes, 58 * 60);
+  assert.equal(Math.round((37 * 60 + 10) / minutes! * 100), 64);
+});

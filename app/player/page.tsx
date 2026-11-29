@@ -19,6 +19,7 @@ import { resolveEffectivePlayerContext } from "@/lib/effectivePlayer";
 import { savePlayerAttendance } from "@/lib/playerAttendanceWrite";
 import { loadPlayerMarketplace } from "@/lib/playerMarketplaceRead";
 import { readClientPageCache, writeClientPageCache } from "@/lib/clientPageCache";
+import { calculateWeeklyTrainingObjective, objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 import type { PlayerHomeSummary } from "@/lib/playerHomeSummary";
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ClipboardCheck, Newspaper, ShieldCheck, Target, type LucideIcon } from "lucide-react";
 import type { ValidationDashboardPayload } from "@/lib/validations";
@@ -230,35 +231,6 @@ function parseMonthArray(values: unknown): number[] {
     uniq.add(n);
   }
   return Array.from(uniq);
-}
-
-function pickTrainingVolumeTarget(
-  handicap: number | null | undefined,
-  rows: TrainingVolumeTargetRow[]
-): TrainingVolumeTargetRow | null {
-  if (!rows.length) return null;
-  if (typeof handicap !== "number" || !Number.isFinite(handicap)) return rows[0] ?? null;
-
-  const matched = rows.find((row) => {
-    if (typeof row.handicap_min !== "number" || typeof row.handicap_max !== "number") return false;
-    const lo = Math.min(row.handicap_min, row.handicap_max);
-    const hi = Math.max(row.handicap_min, row.handicap_max);
-    return handicap >= lo && handicap <= hi;
-  });
-
-  return matched ?? rows[0] ?? null;
-}
-
-function objectiveForMonth(
-  target: TrainingVolumeTargetRow | null,
-  seasonMonths: number[],
-  offseasonMonths: number[],
-  month: number
-) {
-  if (!target) return 0;
-  const inSeason =
-    seasonMonths.includes(month) || (!offseasonMonths.includes(month) && seasonMonths.length > 0);
-  return inSeason ? target.minutes_inseason : target.minutes_offseason;
 }
 
 function monthRangeLocal(now = new Date()) {
@@ -492,8 +464,7 @@ export default function PlayerHomePage() {
   const [newsLoading, setNewsLoading] = useRetainedLoading();
   const [attendanceBusyEventId, setAttendanceBusyEventId] = useState<string>("");
   const [trainingVolumeRows, setTrainingVolumeRows] = useState<TrainingVolumeTargetRow[]>([]);
-  const [trainingSeasonMonths, setTrainingSeasonMonths] = useState<number[]>([]);
-  const [trainingOffseasonMonths, setTrainingOffseasonMonths] = useState<number[]>([]);
+  const [displayedTrainingVolumeObjective, setDisplayedTrainingVolumeObjective] = useState(0);
   const [insightsLoading, setInsightsLoading] = useState(true);
   const [validationsLoading, setValidationsLoading] = useState(true);
   const [homeContext, setHomeContext] = useState<{
@@ -527,7 +498,7 @@ export default function PlayerHomePage() {
         try {
           const response = await fetch(`/api/player/home-summary?${query}`, { headers, cache: "no-store", signal });
           if (!response.ok) throw new Error("Unable to load Player summary");
-          const data = await response.json() as PlayerHomeSummary & { volumeConfigs: Array<{
+          const data = await response.json() as PlayerHomeSummary & { handicapHistory: Array<{ effectiveDate: string; value: number }>; volumeConfigs: Array<{
             rows: TrainingVolumeTargetRow[]; settings: { season_months: unknown; offseason_months: unknown } | null;
           }> };
           if (signal.aborted) return;
@@ -537,16 +508,23 @@ export default function PlayerHomePage() {
           setMonthItems(data.monthItems as TrainingItemRow[]);
           setMonthClubEventDurationById(data.monthClubEventDurationById);
           setMonthPlannedClubMinutes(data.monthPlannedClubMinutes);
-          const month = new Date().getMonth() + 1;
-          const best = data.volumeConfigs.map(config => {
+          const month = start.getMonth() + 1;
+          const configs = data.volumeConfigs.map(config => {
             const seasonMonths = parseMonthArray(config.settings?.season_months);
             const offseasonMonths = parseMonthArray(config.settings?.offseason_months);
             return { ...config, seasonMonths, offseasonMonths,
               objective: objectiveForMonth(pickTrainingVolumeTarget(homeContext.handicap, config.rows), seasonMonths, offseasonMonths, month) };
-          }).sort((a, b) => b.objective - a.objective)[0];
+          });
+          const best = configs.sort((a, b) => b.objective - a.objective)[0];
           setTrainingVolumeRows(best?.rows ?? []);
-          setTrainingSeasonMonths(best?.seasonMonths ?? []);
-          setTrainingOffseasonMonths(best?.offseasonMonths ?? []);
+          const lastDay = new Date(end.getTime() - 1);
+          const calendarDate = new Intl.DateTimeFormat("sv-SE");
+          const monthly = calculateWeeklyTrainingObjective(
+            { from: calendarDate.format(start), to: calendarDate.format(lastDay) },
+            { currentHandicap: homeContext.handicap, handicapHistory: data.handicapHistory,
+              configs: configs.map(({ rows, seasonMonths, offseasonMonths }) => ({ targets: rows, seasonMonths, offseasonMonths })) }
+          );
+          setDisplayedTrainingVolumeObjective(monthly.minutes ?? 0);
         } catch {
           if (!signal.aborted) setInsightsError(true);
         } finally {
@@ -589,16 +567,6 @@ export default function PlayerHomePage() {
     return names.join(" • ");
   }, [clubs]);
 
-  const trainingVolumeObjective = useMemo(() => {
-    const target = pickTrainingVolumeTarget(profile?.handicap ?? null, trainingVolumeRows);
-    const nowMonth = new Date().getMonth() + 1;
-    const inSeason =
-      trainingSeasonMonths.includes(nowMonth) ||
-      (!trainingOffseasonMonths.includes(nowMonth) && trainingSeasonMonths.length > 0);
-    if (!target) return 0;
-    return inSeason ? target.minutes_inseason : target.minutes_offseason;
-  }, [profile?.handicap, trainingVolumeRows, trainingSeasonMonths, trainingOffseasonMonths]);
-
   const trainingVolumeLevel = useMemo(() => {
     const target = pickTrainingVolumeTarget(profile?.handicap ?? null, trainingVolumeRows);
     if (!target) return null;
@@ -610,11 +578,6 @@ export default function PlayerHomePage() {
     const text = String(target?.motivation_text ?? "").trim();
     return localizeTrainingVolumeMotivation(locale, target?.ftem_code, text);
   }, [locale, profile?.handicap, trainingVolumeRows]);
-
-  const displayedTrainingVolumeObjective = useMemo(() => {
-    if (trainingVolumeObjective <= 0) return 0;
-    return trainingVolumeObjective * 4;
-  }, [trainingVolumeObjective]);
 
   const monthManualSessions = useMemo(
     () =>
