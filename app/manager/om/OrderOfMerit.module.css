@@ -620,6 +620,20 @@
 .primary, .secondary, .danger { height: auto; min-height: 42px; padding-top: 9px; padding-bottom: 9px; text-align: center; }
 .page button:focus-visible, .page a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .field input[type="date"] { min-width: 0; max-width: 100%; }
+.rankingToolbar .field input[type="date"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
+}
+.rankingToolbar input[type="date"]::-webkit-date-and-time-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
+  margin: 0;
+  height: 100%;
+}
 @media (max-width: 640px) {
  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
  .stat { padding: 13px; }
