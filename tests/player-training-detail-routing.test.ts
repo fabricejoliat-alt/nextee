@@ -4,31 +4,38 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { deferred } from "./helpers/coachComponentHarness.ts";
 
-test("Player activity detail waits for resolved route parameters before loading the activity", async () => {
-  const params = deferred<{ sessionId: string }>();
-  const suspense = Symbol("Suspense");
-  const mocks: Record<string, unknown> = {
-    react: { Suspense: suspense },
-    "react/jsx-runtime": { jsx: (type: unknown, props: Record<string, unknown>) => ({ type, props }) },
-    "./PlayerTrainingDetailClient": { __esModule: true, default: "detail" },
-    "@/components/player/TrainingPageSkeleton": { __esModule: true, default: "loading" },
-  };
-  const source = readFileSync("app/player/golf/trainings/[sessionId]/page.tsx", "utf8");
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const page = { default: undefined as unknown as (props: { params: typeof params.promise }) => { type: unknown; props: { fallback: { type: string }; children: { type: (props: unknown) => Promise<unknown>; props: unknown } } } };
-  const compiledModule = { exports: page };
-  new Function("require", "module", "exports", code)((id: string) => { assert.ok(id in mocks, id); return mocks[id]; }, compiledModule, page);
-  const tree = page.default({ params: params.promise });
-  assert.equal(tree.type, suspense);
-  assert.equal(tree.props.fallback.type, "loading");
-  let mounted = false;
-  const content = tree.props.children.type(tree.props.children.props).then((value: unknown) => { mounted = true; return value; });
-  await Promise.resolve();
-  assert.equal(mounted, false);
-  const resolved = { sessionId: "0cefd2e2-6496-44dd-bede-d45f87be3079" };
-  params.resolve(resolved);
-  assert.deepEqual(await content, { type: "detail", props: resolved });
-});
+for (const [route, client] of [["", "PlayerTrainingDetailClient"], ["/edit", "PlayerTrainingEditClient"]]) {
+  test(`Player training ${client} waits for the request and its resolved session ID`, async () => {
+    const params = deferred<{ sessionId: string }>();
+    const request = deferred<void>();
+    const suspense = Symbol("Suspense");
+    const mocks: Record<string, unknown> = {
+      "next/server": { connection: () => request.promise },
+      react: { Suspense: suspense },
+      "react/jsx-runtime": { jsx: (type: unknown, props: Record<string, unknown>) => ({ type, props }) },
+      [`./${client}`]: { __esModule: true, default: "detail" },
+      "@/components/player/TrainingPageSkeleton": { __esModule: true, default: "loading" },
+    };
+    const source = readFileSync(`app/player/golf/trainings/[sessionId]${route}/page.tsx`, "utf8");
+    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const page = { default: undefined as unknown as (props: { params: typeof params.promise }) => { type: unknown; props: { fallback: { type: string }; children: { type: (props: unknown) => Promise<unknown>; props: unknown } } } };
+    const compiledModule = { exports: page };
+    new Function("require", "module", "exports", code)((id: string) => { assert.ok(id in mocks, id); return mocks[id]; }, compiledModule, page);
+    const tree = page.default({ params: params.promise });
+    assert.equal(tree.type, suspense);
+    assert.equal(tree.props.fallback.type, "loading");
+    let mounted = false;
+    const content = tree.props.children.type(tree.props.children.props).then((value: unknown) => { mounted = true; return value; });
+    await Promise.resolve();
+    assert.equal(mounted, false);
+    const resolved = { sessionId: "0cefd2e2-6496-44dd-bede-d45f87be3079" };
+    params.resolve(resolved);
+    await Promise.resolve();
+    assert.equal(mounted, false);
+    request.resolve();
+    assert.deepEqual(await content, { type: "detail", props: resolved });
+  });
+}
 
 test("activity requests use the resolved session even when navigation contains a prerender placeholder", async () => {
   const { coachComponentHarness, flush, textContent } = await import("./helpers/coachComponentHarness.ts");

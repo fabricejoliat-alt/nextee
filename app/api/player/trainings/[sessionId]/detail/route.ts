@@ -13,25 +13,27 @@ export async function GET(req: NextRequest, context: { params: Promise<{ session
       mode: "view",
     }));
     const db = access.supabaseAdmin;
-    // Authorize ownership and organization before reading dependent records.
-    const session = await timing.measure("session", () => db.from("training_sessions")
-      .select("id,user_id,start_at,location_text,session_type,club_id,coach_name,motivation,difficulty,satisfaction,notes,total_minutes,club_event_id")
-      .eq("id", sessionId).eq("user_id", access.subjectPlayerId)
-      .or(personalOrOrganizationFilter("club_id", access.organizationIds)).maybeSingle());
-    if (session.error) throw session.error;
-    if (!session.data) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    const [items, performance, camp, club, attendance] = await timing.measure("details", () => Promise.all([
-      db.from("training_session_items").select("category,minutes,note").eq("session_id", sessionId).order("created_at"),
+    const [training, performance] = await timing.measure("session", () => Promise.all([
+      db.from("training_sessions")
+        .select("id,user_id,start_at,location_text,session_type,club_id,coach_name,motivation,difficulty,satisfaction,notes,total_minutes,club_event_id,training_session_items(category,minutes,note),player_camp_days(session_id)")
+        .eq("id", sessionId).eq("user_id", access.subjectPlayerId)
+        .or(personalOrOrganizationFilter("club_id", access.organizationIds))
+        .order("created_at", { referencedTable: "training_session_items" }).maybeSingle(),
       db.from("club_members").select("id").eq("user_id", access.subjectPlayerId).eq("role", "player")
         .eq("is_active", true).eq("is_performance", true).in("club_id", access.organizationIds).limit(1),
-      db.from("player_camp_days").select("session_id").eq("session_id", sessionId).limit(1),
-      session.data.club_id ? db.from("organizations").select("name").eq("id", session.data.club_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-      session.data.club_event_id ? db.from("club_event_attendees").select("status").eq("event_id", session.data.club_event_id)
+    ]));
+    if (training.error) throw training.error;
+    if (!training.data) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (performance.error) throw performance.error;
+    const { training_session_items: items, player_camp_days: camp, ...session } = training.data;
+    const [club, attendance] = await timing.measure("details", () => Promise.all([
+      session.club_id ? db.from("organizations").select("name").eq("id", session.club_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      session.club_event_id ? db.from("club_event_attendees").select("status").eq("event_id", session.club_event_id)
         .eq("player_id", access.subjectPlayerId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]));
-    for (const result of [items, performance, camp, club, attendance]) if (result.error) throw result.error;
-    return NextResponse.json({ session: session.data, items: items.data ?? [], playerId: access.subjectPlayerId,
-      canEdit: access.permissions.edit, performanceEnabled: Boolean(performance.data?.length), isCampDay: Boolean(camp.data?.length),
+    for (const result of [club, attendance]) if (result.error) throw result.error;
+    return NextResponse.json({ session, items: items ?? [], playerId: access.subjectPlayerId,
+      canEdit: access.permissions.edit, performanceEnabled: Boolean(performance.data?.length), isCampDay: Array.isArray(camp) ? camp.length > 0 : Boolean(camp),
       clubName: club.data?.name ?? "", attendance: attendance.data?.status ?? null,
     }, { headers: { "Cache-Control": "private, no-store", ...timing.headers() } });
   } catch (error) {
