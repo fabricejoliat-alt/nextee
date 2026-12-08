@@ -10,6 +10,8 @@ export const managerEditorEntries = {
   structureHelp: ["Préparez les postes de travail à transmettre aux juniors.", "Prepare the stations to share with juniors.", "Bereiten Sie die Stationen für die Junioren vor.", "Prepara le postazioni da trasmettere ai junior."],
   coachesHelp: ["Sélectionnez les coachs attendus à cette activité.", "Select the coaches expected at this activity.", "Wählen Sie die vorgesehenen Coaches für diese Aktivität.", "Seleziona i coach previsti per questa attività."],
   players: ["Juniors attendus", "Expected juniors", "Vorgesehene Junioren", "Junior previsti"],
+  selectedPlayerCount: ["Joueurs sélectionnés ({count})", "Selected players ({count})", "Ausgewählte Spieler ({count})", "Giocatori selezionati ({count})"],
+  confirmWithoutPlayers: ["Aucun joueur n’est sélectionné. Créer l’activité sans joueurs ?", "No players are selected. Create the activity without players?", "Es sind keine Spieler ausgewählt. Die Aktivität ohne Spieler erstellen?", "Nessun giocatore selezionato. Creare l’attività senza giocatori?"],
   playersHelp: ["Choisissez les juniors attendus à cette activité.", "Choose the juniors expected at this activity.", "Wählen Sie die vorgesehenen Junioren für diese Aktivität.", "Scegli i junior previsti per questa attività."],
   guestsHelp: ["Ajoutez des membres du club en complément du groupe.", "Add club members alongside the group.", "Fügen Sie zusätzlich zur Gruppe Clubmitglieder hinzu.", "Aggiungi membri del club oltre al gruppo."],
   futureHint: ["La modification de la récurrence met à jour les occurrences futures.", "Editing the series updates future occurrences.", "Änderungen an der Serie aktualisieren zukünftige Termine.", "La modifica della ricorrenza aggiorna le occorrenze future."],

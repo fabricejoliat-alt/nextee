@@ -8,7 +8,7 @@ import { managerGroupEntries } from "../lib/i18n/managerGroupMessages.ts";
 import { managerGroupFormat } from "../lib/managerGroupPresentation.ts";
 import { coachComponentHarness, elements, textContent, flush, deferred } from "./helpers/coachComponentHarness.ts";
 import { managerDatabase, type Row } from "./helpers/managerRouteHarness.ts";
-const paths = ["components/manager/GroupsManagementPage.tsx", "app/manager/groups/new/page.tsx", "app/manager/groups/[id]/page.tsx"];
+const paths = ["components/manager/GroupsManagementPage.tsx", "app/manager/groups/new/page.tsx", "app/manager/groups/[id]/ManagerGroupClient.tsx"];
 const locales: AppLocale[] = ["fr", "en", "de", "it"];
 const t = (l: AppLocale) => (key: string) => messages[l][key] ?? key;
 const msg = (l: AppLocale, key: string) => t(l)(`manager.groups.${key}`);
@@ -34,7 +34,7 @@ function tables(): Record<string, Row[]> { return {
 function setup(path: string, opts: { data?: Record<string, Row[]>; request?: (url: string, init?: RequestInit) => Promise<Response>; from?: any; clubs?: typeof club[] } = {}) {
   const lang = localized(), fixture = managerDatabase(opts.data ?? tables()), navigated: string[] = [], params = new URLSearchParams(); let reads = 0;
   const navigate = (url: string) => { navigated.push(url); const next = new URL(url, "http://local"); params.forEach((_, key) => params.delete(key)); next.searchParams.forEach((value, key) => params.set(key, value)); };
-  const h = coachComponentHarness(path, { database: { from: opts.from ?? fixture.db.from, rpc: fixture.db.rpc }, modules: {
+  const h = coachComponentHarness(path, { props: { routeParams: { id: "group" } }, database: { from: opts.from ?? fixture.db.from, rpc: fixture.db.rpc }, modules: {
     "@/components/i18n/AppI18nProvider": lang.module,
     "next/navigation": { useParams: () => ({ id: "group" }), useSearchParams: () => params, useRouter: () => ({ push: navigate, replace: navigate }) },
   }, fetch: async (url, init) => { reads++; return opts.request ? opts.request(String(url), init) : Response.json({ clubs: opts.clubs ?? [club] }); } });

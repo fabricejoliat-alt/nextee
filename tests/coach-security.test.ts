@@ -610,8 +610,8 @@ test("all browser feedback readers use explicit non-private fields or an authori
     "app/coach/players/[playerId]/page.tsx",
     "app/coach/groups/[id]/planning/[eventId]/players/page.tsx",
     "app/manager/groups/[id]/planning/[eventId]/players/page.tsx",
-    "app/manager/groups/[id]/planning/[eventId]/players/[playerId]/page.tsx",
-    "app/manager/groups/[id]/planning/[eventId]/players/[playerId]/edit/page.tsx",
+    "app/manager/groups/[id]/planning/[eventId]/players/[playerId]/ManagerActivityPlayerClient.tsx",
+    "app/manager/groups/[id]/planning/[eventId]/players/[playerId]/edit/ManagerActivityPlayerEditClient.tsx",
   ];
   for (const file of files) {
     assert.doesNotMatch(readFileSync(resolve(root, file), "utf8"), /\.from\("club_event_coach_feedback"\)\s*\.select\([^\n]*(?:private_note|\*)/);

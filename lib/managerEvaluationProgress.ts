@@ -21,6 +21,15 @@ export function managerEvaluationProgress(
 }
 
 
+export function managerRecordedEvaluationEvents(
+  eventIds: Iterable<string>,
+  feedback: ReadonlyArray<{ event_id: string }>,
+  coachResponses: ReadonlyArray<{ event_id: string }>
+) {
+  const expected = new Set(eventIds);
+  return new Set([...feedback, ...coachResponses].filter(row => expected.has(row.event_id)).map(row => row.event_id));
+}
+
 /** Manager workload unit: one responsible activity, regardless of participant count. */
 export function managerActivityEvaluationProgress(
   eventIds: string[], attendees: CoachTrainingAttendeeState[], feedback: CoachTrainingFeedbackState[],
@@ -28,7 +37,7 @@ export function managerActivityEvaluationProgress(
 ) {
   const expected = new Set(eventIds);
   const players = managerEvaluationProgress(attendees, feedback, criteria, responses);
-  const recorded = new Set([...feedback, ...responses].filter(row => expected.has(row.event_id)).map(row => row.event_id));
+  const recorded = managerRecordedEvaluationEvents(expected, feedback, responses);
   const inProgress = new Set(attendees
     .filter(row => expected.has(row.event_id) && !recorded.has(row.event_id) && row.coach_recorded_status)
     .map(row => row.event_id));

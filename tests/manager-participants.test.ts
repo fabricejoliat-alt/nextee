@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';import test from 'node:test';import {rea
 import {messages} from '../lib/i18n/messages.ts';import {managerParticipantEntries} from '../lib/i18n/managerParticipantMessages.ts';
 import {coachComponentHarness,elements,textContent,flush,deferred,type Element} from './helpers/coachComponentHarness.ts';
 import {managerDatabase,loadManagerModule} from './helpers/managerRouteHarness.ts';
-const base='app/manager/groups/[id]/planning/[eventId]/players',edit=`${base}/[playerId]/edit/page.tsx`,view=`${base}/[playerId]/page.tsx`;
+const base='app/manager/groups/[id]/planning/[eventId]/players',edit=`${base}/[playerId]/edit/ManagerActivityPlayerEditClient.tsx`,view=`${base}/[playerId]/ManagerActivityPlayerClient.tsx`;
 const player=(id='player')=>({id,first_name:id,last_name:'Test',handicap:12.4,avatar_url:null});
 const snapshot=(id='player')=>({event:{id:'event',group_id:'group',club_id:'club',status:'scheduled',event_type:'training',starts_at:'2020-01-01T10:00Z',ends_at:'2020-01-01T11:00Z',duration_minutes:60,requires_evaluation:true},attendee:{player_id:id,status:'present',coach_recorded_status:null,coach_recorded_at:null},feedback:[{event_id:'event',player_id:id,coach_id:'manager',engagement:4,attitude:5,performance:6,visible_to_player:true,private_note:'Private draft',player_note:'Public draft'}],criteria:[{id:'criterion',snapshot_name:'Custom focus',snapshot_is_required:true,snapshot_response_format:'yes_no',snapshot_choices:[{value:true},{value:false}],snapshot_respondent:'coach'}],responses:[{event_criterion_id:'criterion',value_json:true}]});
 const detail=(id='player')=>({event:snapshot(id).event,player:player(id),meId:'manager',orderedPlayerIds:['player','next'],attendanceStatus:'expected',feedback:snapshot(id).feedback[0],playerFeedback:null,session:null,sessionItems:[]});
@@ -12,7 +12,7 @@ const button=(tree:Element,key:string,locale='fr')=>find(tree,n=>n.type==='butto
 async function setup(opts:{path?:string;save?:(args:any)=>Promise<any>;read?:(id:string)=>Promise<any>;snap?:any;fetch?:typeof fetch;notify?:()=>Promise<any>}={}){
  const rpcs:any[]=[],navigation:string[]=[],params={id:'group',eventId:'event',playerId:'player'};let reads=0;
  const tables=managerDatabase({clubs:[{id:'club',name:'My club'}],coach_groups:[{id:'group',name:'My group'}]});
- const h=coachComponentHarness(opts.path??edit,{params,searchParams:'season=season',navigate:p=>navigation.push(p),notify:opts.notify,
+ const h=coachComponentHarness(opts.path??edit,{props:{routeParams:params},searchParams:'season=season',navigate:p=>navigation.push(p),notify:opts.notify,
   fetch:opts.fetch??(async input=>Response.json(detail(String(input).split('/').at(-1)))),database:{from:tables.db.from,rpc:async(name,args)=>{if(name==='get_manager_evaluation_snapshot_v1'){reads++;return opts.read?opts.read(args.p_player_id):{data:opts.snap??snapshot(args.p_player_id),error:null};}rpcs.push({name,args});return opts.save?opts.save(args):{data:{ok:true,notification_required:false},error:null};}},
   modules:{'@/components/evaluations/EvaluationResponseField':{__esModule:true,default:'response-field'}}});
  h.render();await flush();h.render();return {h,rpcs,navigation,params,tables,reads:()=>reads};

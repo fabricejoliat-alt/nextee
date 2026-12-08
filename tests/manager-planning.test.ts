@@ -8,7 +8,7 @@ import { managerPlanningEntries } from "../lib/i18n/managerPlanningMessages.ts";
 import { managerPlanningDate, managerPlanningFeedback } from "../lib/managerPlanningPresentation.ts";
 import { coachComponentHarness, elements, textContent, flush, deferred } from "./helpers/coachComponentHarness.ts";
 import { managerDatabase, loadManagerModule, type Row } from "./helpers/managerRouteHarness.ts";
-const paths = ["app/manager/groups/[id]/planning/page.tsx", "app/manager/groups/[id]/planning/[eventId]/page.tsx"];
+const paths = ["app/manager/groups/[id]/planning/ManagerGroupPlanningClient.tsx", "app/manager/groups/[id]/planning/[eventId]/ManagerActivityDetailClient.tsx"];
 const locales: AppLocale[] = ["fr", "en", "de", "it"];
 const t = (l: AppLocale) => (key: string) => messages[l][key] ?? key;
 const msg = (l: AppLocale, key: string) => t(l)(`manager.planning.${key}`);
@@ -28,8 +28,8 @@ function tables(): Record<string, Row[]> { return {
 }; }
 function setup(path: string, opts: { data?: Record<string, Row[]>; from?: any; rpc?: any; request?: typeof fetch; params?: () => { id: string; eventId: string } } = {}) {
   const fixture = managerDatabase(opts.data ?? tables()); let reads = 0;
-  const h = coachComponentHarness(path, { database: { from: (table: string) => { reads++; return (opts.from ?? fixture.db.from)(table); }, rpc: opts.rpc ?? (async () => ({ data: { event: { id: "event" }, future: [], structure: (opts.data ?? tables()).club_event_structure_items }, error: null })) },
-    modules: { "next/navigation": { useParams: opts.params ?? (() => ({ id: "group", eventId: "event" })), useSearchParams: () => new URLSearchParams("season=season") } },
+  const h = coachComponentHarness(path, { props: { get routeParams() { return opts.params?.() ?? { id: "group", eventId: "event" }; } }, database: { from: (table: string) => { reads++; return (opts.from ?? fixture.db.from)(table); }, rpc: opts.rpc ?? (async () => ({ data: { event: { id: "event" }, future: [], structure: (opts.data ?? tables()).club_event_structure_items }, error: null })) },
+    modules: { "next/navigation": { useSearchParams: () => new URLSearchParams("season=season") } },
     fetch: opts.request ?? (async () => { throw new Error("Unexpected request"); }) });
   return { fixture, h, reads: () => reads };
 }
@@ -89,18 +89,22 @@ test("failed deletion keeps its error visible and permits a deliberate retry", a
   finally { x.h.cleanup(); restore(); }
 });
 
-test("pending evaluations include other coaches, recorded attendance, required criteria and paginated attendees", async () => {
+test("planning counts saved partial coach work, independent of attendance and player feedback", async () => {
   const planning = loadManagerModule("lib/managerPlanningEvaluation.ts", {});
-  const data: Record<string, Row[]> = { club_event_attendees: Array.from({ length: 501 }, (_, i) => ({ event_id: "many", player_id: `p${i}`, coach_recorded_status: i === 500 ? null : "absent" })), club_event_coach_feedback: [], club_event_evaluation_criteria: [], club_event_evaluation_responses: [] };
-  for (const id of ["done", "missing-criteria", "unconfirmed"]) {
-    data.club_event_attendees.push({ event_id: id, player_id: "junior", coach_recorded_status: id === "unconfirmed" ? null : "present" });
-    data.club_event_coach_feedback.push({ event_id: id, player_id: "junior", coach_id: "another-coach", engagement: 4, attitude: 4, performance: 4 });
-    data.club_event_evaluation_criteria.push({ id: `${id}-criterion`, event_id: id, is_enabled: true, snapshot_respondent: "coach", snapshot_is_required: true, snapshot_response_format: "short_text", snapshot_choices: [] });
-  }
-  data.club_event_evaluation_responses.push({ event_id: "done", player_id: "junior", event_criterion_id: "done-criterion", respondent_role: "coach", value_json: "Complete" });
-  const result = await planning.managerPlanningPendingEvents(managerDatabase(data).db, ["many", "done", "missing-criteria", "unconfirmed"]);
-  assert.deepEqual([...result].sort(), ["many", "missing-criteria", "unconfirmed"]);
-  await assert.rejects(planning.managerPlanningPendingEvents(managerDatabase(data, { failureTable: "club_event_evaluation_responses" }).db, ["done"]), /Database failure/);
+  const data: Record<string, Row[]> = {
+    club_event_attendees: [{ event_id: "partial", player_id: "junior", coach_recorded_status: null }],
+    club_event_coach_feedback: Array.from({ length: 501 }, (_, i) => ({
+      event_id: i === 500 ? "partial" : "many", player_id: `p${i}`, coach_id: "another-coach",
+    })),
+    club_event_evaluation_responses: [
+      { event_id: "coach-answer", respondent_role: "coach", id: "1" },
+      { event_id: "player-answer", respondent_role: "player", id: "2" },
+    ],
+  };
+  const ids = ["many", "partial", "coach-answer", "player-answer", "no-players"];
+  const result = await planning.managerPlanningPendingEvents(managerDatabase(data).db, ids);
+  assert.deepEqual([...result], ["player-answer", "no-players"]);
+  await assert.rejects(planning.managerPlanningPendingEvents(managerDatabase(data, { failureTable: "club_event_evaluation_responses" }).db, ["partial"]), /Database failure/);
 });
 
 for (const series_id of [null, "series"]) test(`Manager detail displays saved structure from the scoped snapshot (${series_id ?? "single"})`, async () => {
