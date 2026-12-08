@@ -9,7 +9,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { CompactLoadingBlock } from "@/components/ui/LoadingBlocks";
 import ManagerStatisticsTabs from "@/components/manager/ManagerStatisticsTabs";
-import { managerPlanningPendingEvents } from "@/lib/managerPlanningEvaluation";
 import { managerPlanningDate, managerPlanningFeedback, managerPlanningFormat } from "@/lib/managerPlanningPresentation";
 import { managerActivityLabel } from "@/lib/managerLocale";
 import styles from "@/components/admin/AdminHomeStats.module.css";
@@ -131,29 +130,15 @@ export default function ManagerGroupPlanningClient({ routeParams: params }: { ro
         past: pastCountRes.count ?? 0,
       });
 
-      // Count past events requiring evaluation (independent from current visible filter)
-      const pastEvalEventsRes = await checked(supabase
-        .from("club_events")
-        .select("id,event_type,starts_at,ends_at,duration_minutes,requires_evaluation")
-        .eq("group_id", groupId)
-        .eq("requires_evaluation", true).neq("status", "cancelled"));
-      if (pastEvalEventsRes.error) throw new Error(pastEvalEventsRes.error.message);
-
-      const nowTs = Date.now();
-      const pastEvalEvents = ((pastEvalEventsRes.data ?? []) as Array<{
-        id: string;
-        event_type: "training" | "interclub" | "camp" | "session" | "event";
-        starts_at: string;
-        ends_at: string | null;
-        requires_evaluation: boolean;
-        duration_minutes: number;
-      }>).filter((ev) => {
-        const endTs = ev.ends_at ? new Date(ev.ends_at).getTime() : new Date(ev.starts_at).getTime() + (ev.duration_minutes || 0) * 60_000;
-        return endTs < nowTs;
-      });
-
-      const pastEvalEventIds = pastEvalEvents.map(event => event.id);
-      const pending = await checked(managerPlanningPendingEvents(supabase, pastEvalEventIds));
+      const { data: session } = await checked(supabase.auth.getSession());
+      if (!session.session) throw new Error("manager.home.invalidSession");
+      const pendingResponse = await checked(fetch(
+        `/api/manager/clubs/${gRes.data.club_id}/groups/${groupId}/pending-evaluations`,
+        { headers: { Authorization: `Bearer ${session.session.access_token}` }, cache: "no-store" },
+      ));
+      if (!pendingResponse.ok) throw new Error("common.errorLoading");
+      const evaluation = await checked(pendingResponse.json()) as { eventIds: string[] };
+      const pending = new Set(evaluation.eventIds);
       setPendingEventIds(pending);
       setPendingEvaluationCount(pending.size);
 

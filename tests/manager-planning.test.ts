@@ -30,7 +30,16 @@ function setup(path: string, opts: { data?: Record<string, Row[]>; from?: any; r
   const fixture = managerDatabase(opts.data ?? tables()); let reads = 0;
   const h = coachComponentHarness(path, { props: { get routeParams() { return opts.params?.() ?? { id: "group", eventId: "event" }; } }, database: { from: (table: string) => { reads++; return (opts.from ?? fixture.db.from)(table); }, rpc: opts.rpc ?? (async () => ({ data: { event: { id: "event" }, future: [], structure: (opts.data ?? tables()).club_event_structure_items }, error: null })) },
     modules: { "next/navigation": { useSearchParams: () => new URLSearchParams("season=season") } },
-    fetch: opts.request ?? (async () => { throw new Error("Unexpected request"); }) });
+    fetch: async (url, init) => {
+      if (String(url).endsWith("/pending-evaluations")) {
+        assert.equal(String(url), "/api/manager/clubs/club/groups/group/pending-evaluations");
+        assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer test-only");
+        const events = (opts.data ?? tables()).club_events.filter(row => row.status !== "cancelled" && Date.parse(row.ends_at) < Date.now());
+        return Response.json({ eventIds: events.map(row => row.id) });
+      }
+      if (opts.request) return opts.request(url, init);
+      throw new Error("Unexpected request");
+    } });
   return { fixture, h, reads: () => reads };
 }
 function confirmed() { const previous = Object.getOwnPropertyDescriptor(globalThis, "window"); Object.defineProperty(globalThis, "window", { configurable: true, value: { confirm: () => true } }); return () => previous ? Object.defineProperty(globalThis, "window", previous) : Reflect.deleteProperty(globalThis, "window"); }
@@ -105,6 +114,31 @@ test("planning counts saved partial coach work, independent of attendance and pl
   const result = await planning.managerPlanningPendingEvents(managerDatabase(data).db, ids);
   assert.deepEqual([...result], ["player-answer", "no-players"]);
   await assert.rejects(planning.managerPlanningPendingEvents(managerDatabase(data, { failureTable: "club_event_evaluation_responses" }).db, ["partial"]), /Database failure/);
+});
+
+test("the pending evaluation endpoint is scoped to an authorized club and returns only activity IDs", async () => {
+  const clubId = "eaacd733-7f46-412e-a0c4-99fa01752af0", groupId = "61237ef3-ddab-49c1-8cc8-71ea936d236a";
+  const past = { group_id: groupId, club_id: clubId, starts_at: "2020-02-03T09:00:00Z", ends_at: "2020-02-03T10:00:00Z", requires_evaluation: true, status: "scheduled" };
+  const data = {
+    club_members: [{ id: "member", user_id: "manager", club_id: clubId, role: "manager", is_active: true }],
+    club_events: [
+      { ...past, id: "recorded" }, { ...past, id: "pending" },
+      { ...past, id: "other-club", club_id: "other" }, { ...past, id: "other-group", group_id: "other" },
+      { ...past, id: "cancelled", status: "cancelled" },
+      { ...past, id: "ongoing", ends_at: "2099-02-03T10:00:00Z" },
+    ],
+    club_event_coach_feedback: [{ event_id: "recorded", private_note: "not returned" }],
+  };
+  const route = (caller: string) => loadManagerModule("app/api/manager/clubs/[clubId]/groups/[groupId]/pending-evaluations/route.ts", {
+    "@supabase/supabase-js": { createClient: () => managerDatabase(data, { caller }).db },
+  });
+  const request = new Request("https://example.invalid", { headers: { Authorization: "Bearer test" } });
+  const ctx = { params: Promise.resolve({ clubId, groupId }) };
+  assert.equal((await route("other").GET(request, ctx)).status, 403);
+  const result = await route("manager").GET(request, ctx);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await result.json(), { eventIds: ["pending"] });
 });
 
 for (const series_id of [null, "series"]) test(`Manager detail displays saved structure from the scoped snapshot (${series_id ?? "single"})`, async () => {
