@@ -18,7 +18,7 @@ test("required custom criteria use strict typed values and accept false/zero", (
 });
 test("absences, player-only and optional criteria never block Coach completion", () => {
   assert.equal(coachPlayerEvaluationComplete("absent", [null,null,null], [criterion]), true);
-  assert.equal(coachPlayerEvaluationComplete(null, [4,4,4]), false);
+  assert.equal(coachPlayerEvaluationComplete(null, [4,4,4]), true);
   for (const change of [{ snapshot_is_required: false }, { is_enabled: false }, { snapshot_respondent: "player" }]) {
     assert.equal(coachPlayerEvaluationComplete("present", [4,4,4], [{ ...criterion, ...change }]), true);
   }

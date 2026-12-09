@@ -82,17 +82,11 @@ export function coachPlayerEvaluationComplete(
   responses: Record<string, unknown> = {}
 ) {
   if (recordedStatus === "absent") return true;
-  if (recordedStatus !== "present") return false;
+  // Older evaluations saved the ratings without explicitly recording the default presence.
   return ratings.length === 3 && ratings.every((rating) => Number.isInteger(rating) && Number(rating) >= 1 && Number(rating) <= 6)
     && criteria.filter((criterion) => criterion.is_enabled && criterion.snapshot_is_required
       && ["coach", "both"].includes(criterion.snapshot_respondent))
       .every((criterion) => validCoachCriterionValue(criterion, responses[criterion.id]));
-}
-
-function hasThreeRatings(feedback: CoachTrainingFeedbackState | undefined) {
-  return feedback != null && [feedback.engagement, feedback.attitude, feedback.performance].every(
-    (rating) => Number.isInteger(rating) && Number(rating) >= 1 && Number(rating) <= 6
-  );
 }
 
 export function coachTrainingEvaluationComplete(
@@ -106,10 +100,9 @@ export function coachTrainingEvaluationComplete(
 
   return attendees.every((attendee) => {
     if (attendee.coach_recorded_status === "absent") return true;
-    if (attendee.coach_recorded_status !== "present") return false;
     const row = feedbackByPlayer.get(attendee.player_id);
-    return hasThreeRatings(row) && coachPlayerEvaluationComplete(attendee.coach_recorded_status,
-      [row!.engagement, row!.attitude, row!.performance],
+    return coachPlayerEvaluationComplete(attendee.coach_recorded_status,
+      row ? [row.engagement, row.attitude, row.performance] : [],
       criteria.filter((criterion) => criterion.event_id === attendee.event_id),
       Object.fromEntries(responses.filter((answer) => answer.event_id === attendee.event_id
         && answer.player_id === attendee.player_id && answer.respondent_role === "coach")

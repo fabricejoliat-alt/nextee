@@ -25,16 +25,18 @@ test("a sequential evaluation is complete only after every attendee is explicitl
   ], feedback), false);
 });
 
-test("a present attendee requires all three valid persisted ratings", () => {
-  const attendees = [{ event_id: EVENT_A, player_id: PLAYER_A, coach_recorded_status: "present" as const }];
-  assert.equal(coachTrainingEvaluationComplete(attendees, []), false);
-  assert.equal(coachTrainingEvaluationComplete(attendees, [
-    { event_id: EVENT_A, player_id: PLAYER_A, engagement: 5, attitude: null, performance: 6 },
-  ]), false);
-  assert.equal(coachTrainingEvaluationComplete(attendees, [
-    { event_id: EVENT_A, player_id: PLAYER_A, engagement: 5, attitude: 4, performance: 6 },
-  ]), true);
-});
+for (const status of ["present", null] as const) {
+  test(`all three persisted ratings complete an evaluation with attendance ${status}`, () => {
+    const attendees = [{ event_id: EVENT_A, player_id: PLAYER_A, coach_recorded_status: status }];
+    assert.equal(coachTrainingEvaluationComplete(attendees, []), false);
+    assert.equal(coachTrainingEvaluationComplete(attendees, [
+      { event_id: EVENT_A, player_id: PLAYER_A, engagement: 5, attitude: null, performance: 6 },
+    ]), false);
+    assert.equal(coachTrainingEvaluationComplete(attendees, [
+      { event_id: EVENT_A, player_id: PLAYER_A, engagement: 5, attitude: 4, performance: 6 },
+    ]), true);
+  });
+}
 
 test("an empty training is not marked complete and collective debrief existence is irrelevant", () => {
   assert.equal(coachTrainingEvaluationComplete([], []), false);
