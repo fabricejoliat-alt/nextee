@@ -3,7 +3,7 @@ import { requestedOrganizationId } from "@/lib/organizationPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { resolveCoachAssignments } from "@/lib/coachAccess";
-import { coachTrainingHasStarted } from "@/lib/coachCalendar";
+import { coachPlayerEvaluationComplete, coachTrainingHasStarted } from "@/lib/coachCalendar";
 import { loadCoachEvaluationWorkload } from "@/lib/server/coachEvaluation";
 import { coachRows } from "@/lib/server/coachRows";
 
@@ -215,9 +215,15 @@ export async function GET(req: NextRequest) {
     const evaluationState = await loadCoachEvaluationWorkload(supabaseAdmin, evaluationEvents.map((event) => event.id));
     const pendingEvalEvents = evaluationEvents.map(event => ({ ...event, ...evaluationState.progressByEvent[event.id] }))
       .filter(event => event.remainingPlayers > 0);
-    const pendingAttendanceCount = evaluationState.attendees.filter((row) => row.coach_recorded_status == null).length;
-    const pendingEvaluationCount = Object.values(evaluationState.progressByEvent)
-      .reduce((sum, event) => sum + event.remainingPlayers, 0);
+    const ratedParticipants = new Set(evaluationState.feedback
+      .filter(row => coachPlayerEvaluationComplete(null, [row.engagement, row.attitude, row.performance]))
+      .map(row => `${row.event_id}:${row.player_id}`));
+    const pendingAttendanceCount = evaluationState.attendees.filter(row =>
+      row.coach_recorded_status == null
+      && (row.status == null || row.status === "expected")
+      && !ratedParticipants.has(`${row.event_id}:${row.player_id}`)
+    ).length;
+    const pendingEvaluationCount = pendingEvalEvents.length;
 
     return NextResponse.json({
       me,

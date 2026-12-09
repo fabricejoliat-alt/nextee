@@ -116,6 +116,22 @@ test("home attention list and badge total drop sessions whose eligible juniors a
   assert.deepEqual(body.pendingEvalEvents.map((row: Row) => [row.id, row.completedPlayers, row.totalPlayers, row.remainingPlayers]), [["mixed", 0, 1, 1]]);
 });
 
+test("home statistics count sessions once and only unresolved individual attendance", async () => {
+  const statuses = ["present", "absent", "excused", "expected", "expected", "expected", "not_registered"];
+  const h = fixture({
+    club_members: statuses.map((_, i) => member(String(i))),
+    club_event_attendees: statuses.map((status, i) => ({ ...attendee("mixed", String(i), i === 5 ? "present" : null), status })),
+    club_event_coach_feedback: [feedback("mixed", "4")],
+  });
+  const route = loadManagerModule("app/api/coach/home/route.ts", routeMocks(h));
+  const response = await route.GET(request("/api/coach/home"));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.pendingEvalEvents[0].remainingPlayers > 1);
+  assert.equal(body.pendingEvaluationCount, 1);
+  assert.equal(body.pendingAttendanceCount, 1);
+});
+
 test("calendar and group planning keep all activities visible and remove blocked ones from the evaluation queue", async () => {
   const h = fixture({ club_members: [...fixture().tables.club_members, { user_id: "coach", club_id: "A", role: "coach", is_active: true }] });
   const route = loadManagerModule("app/api/coach/events/calendar/route.ts", routeMocks(h));

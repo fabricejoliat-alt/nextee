@@ -489,10 +489,10 @@ const rows = {
     "Presenze da completare"
   ],
   "coach.home.evaluations": [
-    "Évaluations à terminer",
-    "Evaluations to complete",
-    "Offene Bewertungen",
-    "Valutazioni da completare"
+    "Séances à évaluer",
+    "Sessions to evaluate",
+    "Zu bewertende Einheiten",
+    "Sessioni da valutare"
   ],
   "coach.home.groups": [
     "Groupes suivis",
