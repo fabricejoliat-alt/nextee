@@ -18,7 +18,7 @@ export type LegalAdminGroup<T extends LegalAdminGroupDocument> = {
 export const sharedClubPurposeLabels: Record<string, string> = {
   "service.parent_authorization": "Autorisation parentale",
   "coaching.rewrite": "Reformulation IA pour les juniors",
-  "coaching.ai": "Assistance IA pour les majeurs",
+  "coaching.ai": "Assistance IA pour le suivi sportif",
 };
 
 const platformLabels: Record<string, string> = {

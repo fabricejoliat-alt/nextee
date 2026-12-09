@@ -11,7 +11,8 @@ import {
 import { coachPreparationProviderInput, loadCoachPreparationSources } from "@/lib/server/coachPreparationSources";
 import { loadCoachPreparationReads } from "@/lib/server/coachPreparationReads";
 import { isCoachTrainingAssistanceEnabled } from "@/lib/server/coachTrainingAssistance";
-import { CoachAiAuthorizationError, coachAiSourceFingerprint, requireCoachAiGrant } from "@/lib/server/coachAiAuthorization";
+import { CoachAiAuthorizationError, CoachAiConfigurationError, coachAiSourceFingerprint, requireCoachAiGrant } from "@/lib/server/coachAiAuthorization";
+import { minorRewriteProvider, redactCoachRewriteText } from "@/lib/server/coachAiRewrite";
 import { legalNoStore } from "@/lib/server/legalAccess";
 
 type CacheRow = {
@@ -42,11 +43,12 @@ function isMissingCacheTable(error: { code?: string | null; message?: string | n
   return error?.code === "42P01" || error?.code === "PGRST205" || message.includes("coach_training_preparation_insights");
 }
 
-async function generateAttentionPoints(apiKey: string, playerHistory: unknown) {
+async function generateAttentionPoints(apiKey: string, playerHistory: unknown, project?: string) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
+      ...(project ? { "OpenAI-Project": project } : {}),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -126,7 +128,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ eventId: s
     for (const playerId of playerIds) {
       try { grants.set(playerId, await requireCoachAiGrant(supabaseAdmin, callerId, targetEvent, playerId)); }
       catch (error) {
-        if (!(error instanceof CoachAiAuthorizationError)) throw error;
+        if (!(error instanceof CoachAiAuthorizationError || error instanceof CoachAiConfigurationError)) throw error;
         unavailable.add(playerId);
       }
     }
@@ -186,28 +188,42 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ eventId: s
 
     if (misses.length > 0) {
       const apiKey = String(process.env.OPENAI_API_KEY ?? "").trim();
-      if (!apiKey) return NextResponse.json({ error: "AI analysis is not configured." }, { status: 503 });
+
+      if (!apiKey && misses.every(([id]) => !grants.get(id)?.startsWith("preparation-minor:"))) {
+        return NextResponse.json({ error: "AI analysis is not configured." }, { status: 503, headers: legalNoStore });
+      }
       let firstGenerationError: unknown = null;
       for (let index = 0; index < misses.length; index += 3) {
         const batch = misses.slice(index, index + 3);
         const settled = await Promise.allSettled(
           batch.map(async ([playerId, sourceData]) => {
-            await requireCoachAiGrant(supabaseAdmin, callerId, targetEvent, playerId, grants.get(playerId));
+            const grant = grants.get(playerId)!;
+            const isMinor = grant.startsWith("preparation-minor:");
+            const provider = isMinor ? minorRewriteProvider(grant.startsWith("preparation-minor:under13:")) : null;
+            const key = isMinor ? provider?.key : apiKey;
+            if (!key) throw new Error("AI preparation is not configured");
+            const input = coachPreparationProviderInput(sourceData.source);
+            if (isMinor) {
+              const profile = await supabaseAdmin.from("profiles").select("first_name,last_name").eq("id", playerId).single();
+              if (profile.error || !profile.data) throw new Error("AI preparation unavailable");
+              for (const session of input.sessions) session.notes = session.notes.map(note => redactCoachRewriteText(note, profile.data));
+            }
+            await requireCoachAiGrant(supabaseAdmin, callerId, targetEvent, playerId, grant);
             return { playerId, sourceData,
-              points: await generateAttentionPoints(apiKey, coachPreparationProviderInput(sourceData.source)),
+              points: await generateAttentionPoints(key, input, provider?.project),
               generatedAt: new Date().toISOString() };
           })
         );
         const generated = settled.flatMap((result, resultIndex) => {
           if (result.status === "fulfilled") return [result.value];
-          if (result.reason instanceof CoachAiAuthorizationError) unavailable.add(batch[resultIndex][0]);
+          if (result.reason instanceof CoachAiAuthorizationError || result.reason instanceof CoachAiConfigurationError) unavailable.add(batch[resultIndex][0]);
           else firstGenerationError ??= result.reason;
           return [];
         });
         for (const item of generated) {
           try { await requireCoachAiGrant(supabaseAdmin, callerId, targetEvent, item.playerId, grants.get(item.playerId)); }
           catch (error) {
-            if (!(error instanceof CoachAiAuthorizationError)) throw error;
+            if (!(error instanceof CoachAiAuthorizationError || error instanceof CoachAiConfigurationError)) throw error;
             unavailable.add(item.playerId);
             continue;
           }
@@ -251,7 +267,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ eventId: s
         await requireCoachAiGrant(supabaseAdmin, callerId, targetEvent, insight.player_id, grants.get(insight.player_id));
         authorizedInsights.push(insight);
       } catch (error) {
-        if (!(error instanceof CoachAiAuthorizationError)) throw error;
+        if (!(error instanceof CoachAiAuthorizationError || error instanceof CoachAiConfigurationError)) throw error;
         unavailable.add(insight.player_id);
       }
     }

@@ -28,9 +28,9 @@ export async function loadLegalDocuments(db: SupabaseClient, actorId: string): P
     const state = ids.length ? await db.from("legal_current_state").select("document_id,version_id,decision,conflict,club_scope")
       .eq("beneficiary_id", actorId).in("document_id", ids) : { data: [], error: null };
     if (state.error) throw state.error;
-    const rewriteIds = visible.filter((d) => d.purpose_key === "coaching.rewrite").map((d) => d.id);
-    const ownChoices = rewriteIds.length ? await db.from("legal_decisions").select("document_id,version_id,decision,club_id,decided_at")
-      .eq("actor_id", actorId).eq("beneficiary_id", actorId).eq("source", "user_flow").in("document_id", rewriteIds)
+    const individualChoiceIds = visible.filter((d) => (d.purpose_key === "coaching.rewrite" || (d.purpose_key === "coaching.ai" && d.audience_roles.includes("parent")))).map((d) => d.id);
+    const ownChoices = individualChoiceIds.length ? await db.from("legal_decisions").select("document_id,version_id,decision,club_id,decided_at")
+      .eq("actor_id", actorId).eq("beneficiary_id", actorId).eq("source", "user_flow").in("document_id", individualChoiceIds)
       .order("decided_at", { ascending: false }) : { data: [], error: null };
     if (ownChoices.error) throw ownChoices.error;
     return visible.map((d) => ({ ...d, club_name: d.club_id ? clubNames.get(d.club_id) ?? null : null,

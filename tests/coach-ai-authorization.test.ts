@@ -495,3 +495,21 @@ test("age correction below 13 during non-ZDR transport discards the answer", asy
   assert.equal(env.payloads.length, 1);
   assert.equal(env.writes.length, 0);
 });
+
+test("minor preparation needs both choices for coaching.ai and uses the dedicated project", async () => {
+  for (const birth of ["2012-01-01", "2018-01-01"]) {
+    const tables = minorFixture(birth);
+    tables.legal_documents[0].purpose_key = "coaching.ai";
+    const env = setup(tables, { env: minorEnv });
+    const route = env.route("preparation-insights", { "@/lib/server/coachPreparationSources": preparationSources });
+    const response = await route.POST(managerRequest("POST"), ctx);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).insights.length, 1);
+    assert.equal(env.headers[0].get("OpenAI-Project"), "proj_fixture");
+    assert.equal(env.headers[0].get("Authorization"), "Bearer minor-fixture-only");
+    tables.legal_decisions[1].decision = "withdrawn";
+    const denied = await route.POST(managerRequest("POST"), ctx);
+    assert.deepEqual((await denied.json()).unavailable_player_ids, [player]);
+    assert.equal(env.payloads.length, 1);
+  }
+});

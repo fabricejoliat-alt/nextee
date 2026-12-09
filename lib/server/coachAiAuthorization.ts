@@ -73,12 +73,11 @@ export async function loadCoachAiPlayerGrant(db: SupabaseClient, clubId: string,
   const born = typeof birthDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(`${birthDate}T12:00:00Z`) : null;
   if (!born || !Number.isFinite(born.getTime()) || born.toISOString().slice(0, 10) !== birthDate || born > new Date()) return null;
   const requiresZdr = !isCoachAiAtLeast13(birthDate);
-  const provider = !adult && usage === "rewrite" ? minorRewriteProvider(requiresZdr) : null;
-  if (!adult && usage !== "rewrite") return null;
+  const purpose = !adult && usage === "rewrite" ? "coaching.rewrite" : "coaching.ai";
 
   const docs = await db.from("legal_documents")
     .select("id,kind,action_kind,required,audience_roles,applicability")
-    .in("scope", ["club", "organization"]).eq("club_id", clubId).eq("purpose_key", adult ? "coaching.ai" : "coaching.rewrite").eq("active", true);
+    .in("scope", ["club", "organization"]).eq("club_id", clubId).eq("purpose_key", purpose).eq("active", true);
   if (docs.error) throw new Error("AI authorization unavailable");
   // An ambiguous or incomplete purpose configuration never silently chooses a document.
   if (docs.data?.length !== 1) return null;
@@ -127,8 +126,9 @@ export async function loadCoachAiPlayerGrant(db: SupabaseClient, clubId: string,
     if (authority.data !== true || childChoice.data?.decision !== "consented" || childChoice.data?.version_id !== version.data.id
       || childChoice.data.authority_snapshot?.authority !== "self" || childChoice.data.authority_snapshot?.role !== "player"
       || !Number.isFinite(childAt.getTime()) || childAt > new Date() || childAt < born) return null;
+    const provider = minorRewriteProvider(requiresZdr);
     if (!provider) throw new CoachAiConfigurationError();
-    return `rewrite-minor:${requiresZdr ? "under13" : "13plus"}:${provider.project}:${version.data.id}:${decision.data.id}:${childChoice.data.id}`;
+    return `${usage}-minor:${requiresZdr ? "under13" : "13plus"}:${provider.project}:${version.data.id}:${decision.data.id}:${childChoice.data.id}`;
   }
   return `${version.data.id}:${decision.data.id}`;
 }

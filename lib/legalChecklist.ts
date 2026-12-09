@@ -29,7 +29,7 @@ export function buildLegalChecklist<T extends ChecklistDocument>(documents: T[],
     .replace(/\{\{\s*child_name\s*\}\}/gi, child?.child_name ?? "votre enfant");
   for (const doc of documents) {
     if (!doc.eligible_role || legalDocumentNeedsChild(doc) || (!doc.required && !doc.version)) continue;
-    const choice = doc.purpose_key === "coaching.rewrite" ? doc.own_choice : doc.state;
+    const choice = (doc.purpose_key === "coaching.rewrite" || (doc.purpose_key === "coaching.ai" && doc.audience_roles.includes("parent"))) ? doc.own_choice : doc.state;
     items.push({ key: `${doc.id}:self`, doc, child: null, title: title(doc), organizationId: doc.club_id,
       organizationName: doc.club_name ?? "ActiviTee", complete: legalResponseComplete(doc, doc.version?.id, choice),
       decision: choice?.version_id === doc.version?.id ? choice?.decision ?? null : null,
