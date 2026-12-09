@@ -17,7 +17,8 @@ import { CompactLoadingBlock } from "@/components/ui/LoadingBlocks";
 import styles from "@/components/admin/AdminHomeStats.module.css";
 import actionStyles from "@/components/admin/organizations/OrganizationSettingsAdmin.module.css";
 import eventStyles from "./CoachEventDetail.module.css";
-import { ClipboardCheck, Pencil, PlusCircle, Trash2, ArrowLeft, Eye, Check, Sparkles } from "lucide-react";
+import CoachMemberPicker from "@/components/coach/CoachMemberPicker";
+import { ClipboardCheck, Pencil, Trash2, ArrowLeft, Eye, Check, Sparkles } from "lucide-react";
 
 type EventRow = {
   id: string;
@@ -610,17 +611,18 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
   }, [campDay, event, groupName, locale]);
 
   async function addCoach(coachId: string) {
-    if (!event) return;
-    if (coachBusyIds[coachId]) return;
+    if (!event) return false;
+    if (coachBusyIds[coachId]) return false;
     setCoachBusyIds((prev) => ({ ...prev, [coachId]: true }));
     const ins = await supabase.from("club_event_coaches").insert({ event_id: event.id, coach_id: coachId });
     if (ins.error) {
       setError(ins.error.message);
       setCoachBusyIds((prev) => ({ ...prev, [coachId]: false }));
-      return;
+      return false;
     }
     setSelectedCoachIds((prev) => Array.from(new Set([...prev, coachId])));
     setCoachBusyIds((prev) => ({ ...prev, [coachId]: false }));
+    return true;
   }
 
   async function removeCoach(coachId: string) {
@@ -788,7 +790,7 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
         </div>
         <div className={eventStyles.coachList}>
           {selectedCoaches.map((coach) => (
-            <div key={coach.id} className={eventStyles.coachRow}>
+            <div key={coach.id} className={`${eventStyles.coachRow} ${eventStyles.assignedCoach}`}>
               <b>{nameOf(coach.first_name, coach.last_name)}</b>
               {canManageActivity ? <button type="button" className={eventStyles.iconButton} onClick={() => removeCoach(coach.id)} disabled={Boolean(coachBusyIds[coach.id])} aria-label={tr("Retirer le coach", "Remove coach")} title={tr("Retirer le coach", "Remove coach")}><Trash2 size={16} aria-hidden="true" /></button> : null}
             </div>
@@ -796,14 +798,8 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
           {selectedCoaches.length === 0 ? <p className={eventStyles.emptyState}>{tr("Aucun coach assigné.", "No coach assigned.")}</p> : null}
         </div>
         {canManageActivity && candidateCoaches.length ? (
-          <div className={eventStyles.coachList} role="group" aria-label={tr("Ajouter un coach", "Add coach")}>
-            {candidateCoaches.map((coach) => (
-              <div key={coach.id} className={eventStyles.coachRow}>
-                <b>{nameOf(coach.first_name, coach.last_name)}</b>
-                <button type="button" className={eventStyles.iconButton} onClick={() => addCoach(coach.id)} disabled={Boolean(coachBusyIds[coach.id])} aria-label={`${tr("Ajouter le coach", "Add coach")} ${nameOf(coach.first_name, coach.last_name)}`} title={tr("Ajouter le coach", "Add coach")}><PlusCircle size={16} aria-hidden="true" /></button>
-              </div>
-            ))}
-          </div>
+          <CoachMemberPicker label={t("coach.group.addCoach")} placeholder={t("coach.group.searchCoach")}
+            items={candidateCoaches} requireQuery onSelect={(coach) => addCoach(coach.id)} />
         ) : null}
       </section>
 

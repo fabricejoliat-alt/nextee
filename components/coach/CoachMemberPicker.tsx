@@ -10,9 +10,9 @@ type Member = { id: string; first_name: string | null; last_name: string | null 
 const name = (member: Member) => `${member.first_name ?? ""} ${member.last_name ?? ""}`.trim() || "—";
 
 /** Search field followed by ordinary buttons: Tab/Shift+Tab work without a custom listbox. */
-export default function CoachMemberPicker({ label, placeholder, items, onSelect, disabled = false }: {
+export default function CoachMemberPicker({ label, placeholder, items, onSelect, disabled = false, requireQuery = false }: {
   label: string; placeholder: string; items: Member[];
-  onSelect: (member: Member) => Promise<boolean>; disabled?: boolean;
+  onSelect: (member: Member) => Promise<boolean>; disabled?: boolean; requireQuery?: boolean;
 }) {
   const { locale, t } = useI18n();
   const id = useId();
@@ -23,6 +23,7 @@ export default function CoachMemberPicker({ label, placeholder, items, onSelect,
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const showResults = open && (!requireQuery || query.trim().length > 0);
   const filtered = useMemo(() => {
     const search = query.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(locale);
     return items.filter((member) => name(member).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(locale).includes(search))
@@ -64,14 +65,14 @@ export default function CoachMemberPicker({ label, placeholder, items, onSelect,
     <div className={styles.search}>
       <Search size={18} aria-hidden="true"/>
       <input id={id} ref={input} type="search" autoComplete="off" value={query} placeholder={placeholder}
-        aria-controls={open ? `${id}-results` : undefined} aria-describedby={open ? `${id}-count` : undefined}
+        aria-controls={showResults ? `${id}-results` : undefined} aria-describedby={showResults ? `${id}-count` : undefined}
         disabled={disabled || pending} onFocus={() => { if (!restoreFocus.current) setOpen(true); }}
         onChange={(event) => { setQuery(event.target.value); setOpen(true); }}/>
       {query ? <button type="button" aria-label={t("coach.picker.clear")} title={t("coach.picker.clear")}
         disabled={disabled || pending} onClick={() => { setQuery(""); setOpen(true); input.current?.focus(); }}><X size={18} aria-hidden="true"/></button> : null}
     </div>
     {failed ? <p role="alert">{t("coach.error.save")}</p> : null}
-    {open ? <div id={`${id}-results`} className={styles.results} role="group" aria-label={label}>
+    {showResults ? <div id={`${id}-results`} className={styles.results} role="group" aria-label={label}>
       <p id={`${id}-count`} role="status">{filtered.length ? coachText(t, filtered.length === 1 ? "coach.picker.resultOne" : "coach.picker.results", { count: filtered.length }) : t("coach.picker.empty")}</p>
       {filtered.map((member) => <button key={member.id} type="button" disabled={disabled || pending}
         aria-label={coachText(t, "coach.picker.addNamed", { name: name(member) })} onClick={() => void select(member)}>

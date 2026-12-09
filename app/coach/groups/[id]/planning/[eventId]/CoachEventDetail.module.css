@@ -22,6 +22,15 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.assignedCoach {
+  background: #edf3ec;
+  border-inline-start: 4px solid #35483b;
+}
+
+.assignedCoach b {
+  font-size: 16px;
+}
+
 .playerRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
