@@ -23,7 +23,7 @@ import {
   type CoachAttendanceStatus,
   type CoachIndividualComments,
 } from "@/lib/coachDebrief";
-import { coachPlayerEvaluationComplete, validCoachCriterionValue, type CoachEvaluationResponseState } from "@/lib/coachCalendar";
+import { coachEvaluationAttendance, coachPlayerEvaluationComplete, validCoachCriterionValue, type CoachEvaluationResponseState } from "@/lib/coachCalendar";
 import type { EventEvaluationCriterion } from "@/lib/evaluationCriteria";
 import EvaluationResponseField from "@/components/evaluations/EvaluationResponseField";
 import CoachActivityDocuments from "@/components/coach/CoachActivityDocuments";
@@ -215,15 +215,16 @@ export default function CoachTrainingDebriefPage() {
             const performance = typeof row.feedback?.performance === "number" ? row.feedback.performance : null;
             const customResponses = Object.fromEntries(responses.filter((answer) => answer.player_id === row.player_id)
               .map((answer) => [answer.event_criterion_id, answer.value_json])) as ReviewDraft["customResponses"];
+            const evaluationStatus = coachEvaluationAttendance(recordedStatus, row.status);
             const persisted = coachPlayerEvaluationComplete(
-              recordedStatus,
+              evaluationStatus,
               [engagement, attitude, performance], criteria, customResponses
             );
             return {
               player_id: String(row.player_id),
-              status: recordedStatus ?? (row.status === "absent" || row.status === "excused" ? "absent" : "present"),
+              status: evaluationStatus ?? "present",
               attendanceLocked: row.attendanceLocked === true,
-              statusRecorded: recordedStatus != null,
+              statusRecorded: evaluationStatus != null,
               engagement,
               attitude,
               performance,

@@ -31,7 +31,7 @@ export async function loadCoachEvaluationState(db: SupabaseClient, eventIds: str
     return combined;
   }
   const [attendees, feedback, criteria, responses] = await Promise.all([
-    allRows<CoachTrainingAttendeeState>((from,to) => db.from("club_event_attendees").select("event_id,player_id,coach_recorded_status")
+    allRows<CoachTrainingAttendeeState>((from,to) => db.from("club_event_attendees").select("event_id,player_id,coach_recorded_status,status")
       .in("event_id", eventIds).order("event_id").order("player_id").range(from,to)),
     allRows<CoachTrainingFeedbackState>((from,to) => db.from("club_event_coach_feedback").select("event_id,player_id,engagement,attitude,performance")
       .in("event_id", eventIds).order("event_id").order("player_id").order("coach_id").range(from,to)),

@@ -1,4 +1,4 @@
-import { coachPlayerEvaluationComplete, type CoachTrainingAttendeeState, type CoachTrainingFeedbackState,
+import { coachEvaluationAttendance, coachPlayerEvaluationComplete, type CoachTrainingAttendeeState, type CoachTrainingFeedbackState,
   type CoachEvaluationCriterionState, type CoachEvaluationResponseState } from "./coachCalendar";
 
 export function managerEvaluationProgress(
@@ -11,7 +11,7 @@ export function managerEvaluationProgress(
   for (const attendee of attendees) {
     const pair = key(attendee), ratings = ratingsByPair.get(pair);
     const answers = responses.filter((row) => key(row) === pair && row.respondent_role === "coach");
-    if (coachPlayerEvaluationComplete(attendee.coach_recorded_status,
+    if (coachPlayerEvaluationComplete(coachEvaluationAttendance(attendee.coach_recorded_status, attendee.status),
       ratings ? [ratings.engagement, ratings.attitude, ratings.performance] : [],
       criteria.filter((row) => row.event_id === attendee.event_id),
       Object.fromEntries(answers.map((row) => [row.event_criterion_id, row.value_json])))) completed.add(pair);

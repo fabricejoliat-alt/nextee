@@ -21,6 +21,7 @@ export type CoachTrainingAttendeeState = {
   event_id: string;
   player_id: string;
   coach_recorded_status: CoachAttendanceStatus | null;
+  status?: string | null;
 };
 
 export type CoachTrainingFeedbackState = {
@@ -75,6 +76,10 @@ export function validCoachCriterionValue(criterion: CoachEvaluationCriterionStat
     : criterion.snapshot_choices.some((choice) => choice.value === value);
 }
 
+export function coachEvaluationAttendance(recorded: CoachAttendanceStatus | null, announced?: string | null) {
+  return recorded ?? (announced === "absent" || announced === "excused" ? "absent" : null);
+}
+
 export function coachPlayerEvaluationComplete(
   recordedStatus: CoachAttendanceStatus | null,
   ratings: Array<number | null>,
@@ -99,9 +104,10 @@ export function coachTrainingEvaluationComplete(
   const feedbackByPlayer = new Map(feedback.map((row) => [row.player_id, row]));
 
   return attendees.every((attendee) => {
-    if (attendee.coach_recorded_status === "absent") return true;
+    const status = coachEvaluationAttendance(attendee.coach_recorded_status, attendee.status);
+    if (status === "absent") return true;
     const row = feedbackByPlayer.get(attendee.player_id);
-    return coachPlayerEvaluationComplete(attendee.coach_recorded_status,
+    return coachPlayerEvaluationComplete(status,
       row ? [row.engagement, row.attitude, row.performance] : [],
       criteria.filter((criterion) => criterion.event_id === attendee.event_id),
       Object.fromEntries(responses.filter((answer) => answer.event_id === attendee.event_id

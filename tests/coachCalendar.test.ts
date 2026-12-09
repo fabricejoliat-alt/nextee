@@ -38,6 +38,15 @@ for (const status of ["present", null] as const) {
   });
 }
 
+test("an announced absence excuses the evaluation unless the coach recorded presence", () => {
+  const player = { event_id: EVENT_A, player_id: PLAYER_A, coach_recorded_status: null };
+  for (const status of ["absent", "excused"]) {
+    assert.equal(coachTrainingEvaluationComplete([{ ...player, status }], []), true);
+    assert.equal(coachTrainingEvaluationComplete([{ ...player, status, coach_recorded_status: "present" }], []), false);
+  }
+  assert.equal(coachTrainingEvaluationComplete([{ ...player, status: "present" }], []), false);
+});
+
 test("an empty training is not marked complete and collective debrief existence is irrelevant", () => {
   assert.equal(coachTrainingEvaluationComplete([], []), false);
   assert.deepEqual(coachTrainingCompletionByEvent([EVENT_A], [], []), { [EVENT_A]: false });
