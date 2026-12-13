@@ -1,3 +1,4 @@
+import { localizeTrainingVolumeMotivation } from "@/lib/i18n/trainingVolumeMotivation";
 import { objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 import { resolveCoachPlayerAccess } from "@/app/api/coach/players/_access";
 import { NextResponse, type NextRequest } from "next/server";
@@ -82,7 +83,7 @@ export async function GET(
       organization_id: best?.organization_id ?? null,
       level_label: best?.target?.level_label ?? null,
       objective_minutes: best?.objective ?? null,
-      motivation_text: String(best?.target?.motivation_text ?? "").trim() || null,
+      motivation_text: localizeTrainingVolumeMotivation("fr", best?.target?.ftem_code, best?.target?.motivation_text),
     });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message ?? "Server error" }, { status: 500 });

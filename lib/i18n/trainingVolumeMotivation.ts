@@ -1,8 +1,15 @@
+// The club sets weekly minutes independently for each season. Only replace
+// the original seed copy, never the club's own coaching message.
+const legacyF1 = "Tu découvres le golf et développes les bases du jeu. Un volume d’entraînement d’une heure par semaine t’aide à construire les fondations de ton futur niveau.";
+export const defaultF1Motivation = "À chaque séance, choisis un geste à travailler et observe tes progrès.";
+const f1Messages: Record<string, string> = {
+  fr: defaultF1Motivation,
+  de: "Wähle bei jedem Training eine Bewegung aus und beobachte deine Fortschritte.",
+  en: "Pick one skill to work on each session and notice your progress.",
+  it: "A ogni allenamento scegli un gesto da perfezionare e osserva i tuoi progressi.",
+};
+
 const defaultGermanMotivations: Record<string, [string, string]> = {
-  F1: [
-    "Tu découvres le golf et développes les bases du jeu. Un volume d’entraînement d’une heure par semaine t’aide à construire les fondations de ton futur niveau.",
-    "Du entdeckst den Golfsport und lernst die Grundlagen. Eine Trainingsstunde pro Woche hilft dir, die Basis für dein nächstes Niveau zu schaffen.",
-  ],
   F2: [
     "Tu apprends à jouer sur le parcours et à devenir autonome. Un volume d’une à 2 heures d’entraînement par semaine permet de progresser régulièrement.",
     "Du lernst, auf dem Platz selbstständig zu spielen. Ein bis zwei Trainingsstunden pro Woche helfen dir, regelmässig Fortschritte zu machen.",
@@ -44,6 +51,9 @@ const defaultGermanMotivations: Record<string, [string, string]> = {
 export function localizeTrainingVolumeMotivation(locale: string, code: string | null | undefined, text: string | null | undefined) {
   const value = String(text ?? "").trim();
   if (!value) return null;
+  if (code?.trim().toUpperCase() === "F1" && (value === legacyF1 || value === defaultF1Motivation)) {
+    return f1Messages[locale] ?? defaultF1Motivation;
+  }
   const fallback = defaultGermanMotivations[String(code ?? "")];
   if (locale === "de" && fallback && value === fallback[0]) return fallback[1];
   return value;

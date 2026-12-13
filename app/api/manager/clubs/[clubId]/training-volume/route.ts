@@ -1,3 +1,4 @@
+import { defaultF1Motivation, localizeTrainingVolumeMotivation } from "@/lib/i18n/trainingVolumeMotivation";
 import { requireManagerClub } from "@/lib/server/managerAccess";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -16,7 +17,7 @@ type VolumeRow = {
 };
 
 const DEFAULT_ROWS: VolumeRow[] = [
-  { ftem_code: "F1", level_label: "Junior Explorer I", handicap_label: "54.0", handicap_min: 54, handicap_max: 54, motivation_text: "Tu découvres le golf et développes les bases du jeu. Un volume d’entraînement d’une heure par semaine t’aide à construire les fondations de ton futur niveau.", minutes_offseason: 180, minutes_inseason: 180, sort_order: 10 },
+  { ftem_code: "F1", level_label: "Junior Explorer I", handicap_label: "54.0", handicap_min: 54, handicap_max: 54, motivation_text: defaultF1Motivation, minutes_offseason: 180, minutes_inseason: 180, sort_order: 10 },
   { ftem_code: "F2", level_label: "Junior Explorer II", handicap_label: "36.1-53.9", handicap_min: 36.1, handicap_max: 53.9, motivation_text: "Tu apprends à jouer sur le parcours et à devenir autonome. Un volume d’une à 2 heures d’entraînement par semaine permet de progresser régulièrement.", minutes_offseason: 240, minutes_inseason: 240, sort_order: 20 },
   { ftem_code: "F3", level_label: "Junior Explorer III", handicap_label: "18.1-36.0", handicap_min: 18.1, handicap_max: 36.0, motivation_text: "Tu développes ton jeu et gagnes en régularité. Un volume de 4 à 6 heures par semaine t’aide à franchir les prochaines étapes.", minutes_offseason: 360, minutes_inseason: 360, sort_order: 30 },
   { ftem_code: "T1", level_label: "Junior Competitor", handicap_label: "10.1-18.0", handicap_min: 10.1, handicap_max: 18.0, motivation_text: "Aujourd’hui tu es un joueur compétitif. Tu développes un niveau avancé et te rapproches du single handicap. Pour progresser et performer en tournoi, un volume d’entraînement de 8 à 10 heures par semaine est recommandé.", minutes_offseason: 720, minutes_inseason: 600, sort_order: 40 },
@@ -113,7 +114,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
         offseason_months: sanitizeMonths(settingsRes.data?.offseason_months ?? DEFAULT_OFFSEASON_MONTHS),
         coach_training_assistance_enabled: settingsRes.data?.coach_training_assistance_enabled === true,
       },
-      rows: rowsRes.data ?? [],
+      rows: (rowsRes.data ?? []).map(row => ({
+        ...row,
+        motivation_text: localizeTrainingVolumeMotivation("fr", row.ftem_code, row.motivation_text),
+      })),
       defaults: {
         settings: {
           season_months: DEFAULT_SEASON_MONTHS,

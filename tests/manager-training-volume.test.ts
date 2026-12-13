@@ -1,3 +1,4 @@
+import { defaultF1Motivation, localizeTrainingVolumeMotivation } from "../lib/i18n/trainingVolumeMotivation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadManagerModule } from "./helpers/managerRouteHarness.ts";
@@ -77,4 +78,17 @@ test("No current handicap uses only the club's F1 schedule, regardless of row or
   const range = { from: "2026-09-01", to: "2026-09-14" };
   assert.deepEqual(managerTrainingVolumeSeries(range, [], config).map(row => row.objective), [60, 90, 90]);
   assert.equal(reference.calculateWeeklyTrainingObjective(range, config).minutes, 240);
+});
+
+test("F1 copy leaves weekly minutes to the club schedule and keeps authored messages", () => {
+  const legacy = "Tu découvres le golf et développes les bases du jeu. Un volume d’entraînement d’une heure par semaine t’aide à construire les fondations de ton futur niveau.";
+  for (const locale of ["fr", "de", "en", "it"]) {
+    const copy = localizeTrainingVolumeMotivation(locale, "F1", legacy);
+    assert.ok(copy);
+    assert.notEqual(copy, legacy);
+    assert.equal(copy, localizeTrainingVolumeMotivation(locale, "F1", defaultF1Motivation));
+    assert.equal(localizeTrainingVolumeMotivation(locale, "F1", "Joue 60 minutes le samedi."), "Joue 60 minutes le samedi.");
+    assert.equal(localizeTrainingVolumeMotivation(locale, "F1", null), null);
+  }
+  assert.equal(localizeTrainingVolumeMotivation("fr", "F2", legacy), legacy);
 });
