@@ -242,10 +242,10 @@ export default function TrainingDashboard({
                 <article className={`${trainingStyles.kpi} ${trainingStyles.volumeKpi}`}>
                   <div className={trainingStyles.kpiTitle}><span><Activity size={17} /></span><h2>{pickLocaleText(locale, "Volume d’entraînement", "Training volume")}</h2></div>
                   <div className={trainingStyles.volumeKpiContent}>
-                    {overviewFtemPercent == null ? <div className={trainingStyles.volumeNoGoal}><strong>{formatDuration(totalMinutes)}</strong><p>{volumeUnavailable}</p></div> : <div className={trainingStyles.ftemDonut}><ProgressDonut percent={overviewFtemPercent} size={132} /></div>}
+                    {overviewFtemPercent == null ? <div className={trainingStyles.volumeNoGoal}><p>{volumeUnavailable}</p></div> : <div className={trainingStyles.ftemDonut}><ProgressDonut percent={overviewFtemPercent} size={132} /></div>}
                     <div className={trainingStyles.volumeKpiDetails}>
                       <strong>{formatDuration(totalMinutes)}</strong>
-                      <p>{pickLocaleText(locale, "sur", "of")} {overviewObjective > 0 ? formatDuration(overviewObjective) : "—"}{playerView ? ` ${t("playerVolume.recommendedMinutes")}` : ` · ${trainingVolumeTarget?.ftem_code ?? "FTEM"}`}</p>
+                      {overviewObjective > 0 ? <p>{pickLocaleText(locale, "sur", "of")} {formatDuration(overviewObjective)}{playerView ? ` ${t("playerVolume.recommendedMinutes")}` : ` · ${trainingVolumeTarget?.ftem_code ?? "FTEM"}`}</p> : null}
                       <div className={trainingStyles.metrics}><span>{displayedTrainingCount} {pickLocaleText(locale, displayedTrainingCount === 1 ? "séance" : "séances", displayedTrainingCount === 1 ? "session" : "sessions")}</span>{overviewFtemPercent != null ? <span>{formatDuration(Math.max(0, overviewObjective - totalMinutes))} {pickLocaleText(locale, "restantes", "remaining")}</span> : null}</div>
                       {trainingVolumeMotivation ? <p className={trainingStyles.volumeMotivation}>{trainingVolumeMotivation}</p> : null}
                       <small className={volumeDelta == null ? "" : volumeDelta >= 0 ? trainingStyles.positive : trainingStyles.caution}>{volumeDelta == null ? pickLocaleText(locale, "Pas de période comparable", "No comparable period") : `${volumeDelta > 0 ? "+" : ""}${volumeDelta}% · ${compareLabel}`}</small>

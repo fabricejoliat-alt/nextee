@@ -1,4 +1,5 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
 import { useRetainedLoading } from "@/lib/useRetainedLoading";
 /* eslint-disable @next/next/no-img-element */
 
@@ -15,7 +16,7 @@ import styles from "@/app/manager/camps/Camps.module.css";
 import playerListStyles from "./CoachPlayersPage.module.css";
 
 type Club = { id: string; name: string | null };
-type Profile = { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; handicap: number | null; sex: string | null };
+type Profile = { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; golfStages?: ClubStages; handicap: number | null; sex: string | null };
 type Player = Profile & { can_access_details: boolean; club_ids: string[]; club_names: string[] };
 
 function name(profile: Pick<Profile, "first_name" | "last_name">) { return `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "—"; }
@@ -38,7 +39,7 @@ export default function CoachPlayersPage() {
 
     } catch (cause) { if (active) { setError(coachCaughtErrorKey(cause, "coach.error.load")); setPlayers([]); } } finally { if (active) setLoading(false); }
   })(); return () => { active = false; }; }, [reload, setLoading]);
-  const filtered = useMemo(() => { const q = query.trim().toLocaleLowerCase(locale); return players.filter((player) => (clubFilter === "all" || player.club_ids.includes(clubFilter)) && (sexFilter === "all" || (sexFilter === "none" ? !player.sex : player.sex === sexFilter)) && (!q || `${name(player)} ${player.club_names.join(" ")}`.toLocaleLowerCase(locale).includes(q))).sort((a, b) => name(a).localeCompare(name(b), locale)); }, [players, query, clubFilter, sexFilter, locale]);
+  const filtered = useMemo(() => { const q = query.trim().toLocaleLowerCase(locale); return players.filter((player) => (clubFilter === "all" || player.club_ids.includes(clubFilter)) && (sexFilter === "all" || (sexFilter === "none" ? !player.sex : player.sex === sexFilter)) && (!q || `${name(player)} ${player.club_names.join(" ")} ${clubStageLabel(player.golfStages, clubFilter, locale)}`.toLocaleLowerCase(locale).includes(q))).sort((a, b) => name(a).localeCompare(name(b), locale)); }, [players, query, clubFilter, sexFilter, locale]);
   return <main className={styles.page}>
     <nav data-ui="breadcrumb" className={styles.breadcrumb} aria-label={t("common.breadcrumb")}><Link href="/coach">{t("common.coach")}</Link><span>/</span><strong>{t("coach.nav.players")}</strong></nav>
     <header className={styles.topline}><div><h1>{t("coach.nav.players")}</h1><p className={styles.lead}>{t("coach.players.intro")}</p></div></header>
@@ -54,6 +55,7 @@ export default function CoachPlayersPage() {
         <ul className={playerListStyles.list} role="list" aria-label={t("coach.players.list")}>
           {filtered.map((player) => {
             const playerName = name(player);
+            const stage = clubStageLabel(player.golfStages, clubFilter, locale);
             const handicap = typeof player.handicap === "number" && Number.isFinite(player.handicap)
               ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(player.handicap)
               : t("coach.directory.noData");
@@ -64,7 +66,7 @@ export default function CoachPlayersPage() {
                 </span>
                 <div className={playerListStyles.identity}>
                   <b>{playerName}</b>{" "}
-                  <span className={playerListStyles.handicap} aria-label={`${t("coach.directory.handicap")} : ${handicap}`}>({handicap})</span>
+                  <span className={playerListStyles.handicap} aria-label={stage || `${t("coach.directory.handicap")} : ${handicap}`}>({stage || handicap})</span>
                 </div>
                 {player.can_access_details ? <Link className={`${styles.iconButton} ${playerListStyles.viewButton}`} href={`/coach/players/${player.id}?returnTo=${encodeURIComponent("/coach/players")}`} aria-label={coachText(t, "coach.directory.viewNamed", { name: playerName })} title={t("coach.directory.view")}>
                   <Eye size={18} aria-hidden="true" />

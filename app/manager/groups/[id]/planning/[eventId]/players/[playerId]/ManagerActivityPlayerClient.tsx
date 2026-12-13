@@ -1,4 +1,5 @@
 "use client";
+import { stageLabel, type GolfStage } from "@/lib/golfStage";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -31,7 +32,7 @@ type ProfileRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  handicap: number | null;
+  golfStage?: GolfStage; handicap: number | null;
   avatar_url: string | null;
 };
 
@@ -262,7 +263,7 @@ export default function ManagerActivityPlayerClient({ routeParams: params }: { r
                       <div style={{ fontSize: 11, letterSpacing: 0.8, fontWeight: 900, color: "rgba(0,0,0,0.58)" }}>{t("manager.participant.title")}</div>
                       <div style={{ fontWeight: 980, fontSize: 20 }} className="truncate">{nameOf(player.first_name, player.last_name)}</div>
                       <div style={{ fontSize: 12, fontWeight: 850, color: "rgba(0,0,0,0.65)" }}>
-                        {t("manager.settings.volume.handicap")} {typeof player.handicap === "number" ? Number(player.handicap).toLocaleString(managerLocaleTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—"}
+                        {stageLabel(player.golfStage, locale) || (t("manager.settings.volume.handicap") + " " + (typeof player.handicap === "number" ? Number(player.handicap).toLocaleString(managerLocaleTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—"))}
                       </div>
                     </div>
                   </div>

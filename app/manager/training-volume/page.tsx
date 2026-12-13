@@ -1,4 +1,5 @@
 "use client";
+import { f1TrainingNote } from "@/lib/golfStage";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -495,7 +496,7 @@ export default function ManagerTrainingVolumePage() {
         {rows.length === 0 ? <div className={styles.emptyState}><div className={campsStyles.empty}>{t("manager.settings.volume.empty")}</div><button type="button" className={campsStyles.primary} disabled={saving || Boolean(editor)} onClick={openCreate}><Plus size={16} />{t("manager.settings.volume.add")}</button></div> : <div className={campsStyles.tableWrap}>
           <table className={`${campsStyles.table} ${styles.table}`}><thead><tr><th>{t("manager.settings.volume.ftem")}</th><th>{t("manager.settings.volume.level")}</th><th>{t("manager.settings.volume.handicap")}</th><th>{t("manager.settings.volume.offseason")}</th><th>{t("manager.settings.volume.inSeason")}</th><th>{t("manager.settings.volume.motivation")}</th><th>{t("manager.settings.order")}</th><th>{t("manager.settings.actions")}</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id ?? `${row.ftem_code}-${index}`}>
             <td data-label={t("manager.settings.volume.ftem")}><span className={styles.ftemCode}>{row.ftem_code || "—"}</span></td>
-            <td data-label={t("manager.settings.volume.level")}><div className={campsStyles.titleCell}><b>{row.level_label || t("manager.settings.volume.unnamed")}</b></div></td>
+            <td data-label={t("manager.settings.volume.level")}><div className={campsStyles.titleCell}><b>{row.level_label || t("manager.settings.volume.unnamed")}</b>{row.ftem_code.trim().toUpperCase() === "F1" && <small>{f1TrainingNote(locale)}</small>}</div></td>
             <td data-label={t("manager.settings.volume.handicap")}><span className={styles.compactValue}>{handicapDisplay(row)}</span></td>
             <td data-label={t("manager.settings.volume.offseason")}><span className={styles.compactValue}>{format("volume.monthlyMinutes", { count: Number(row.minutes_offseason).toLocaleString(managerLocaleTag(locale)) })}</span></td>
             <td data-label={t("manager.settings.volume.inSeason")}><span className={styles.compactValue}>{format("volume.monthlyMinutes", { count: Number(row.minutes_inseason).toLocaleString(managerLocaleTag(locale)) })}</span></td>

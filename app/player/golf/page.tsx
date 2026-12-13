@@ -1949,6 +1949,12 @@ export default function GolfDashboardPage() {
   const lastRoundDelta = !lastMatchPlay && previousRound?.om_competition_format !== "match_play_individual" && typeof lastRound?.total_score === "number" && typeof previousRound?.total_score === "number"
     ? lastRound.total_score - previousRound.total_score
     : null;
+  // Historical rounds can still have an index when the current one is suspended.
+  const historicalHandicap = useMemo(() => {
+    const ordered = [...handicapHistory].sort((a, b) => a.effective_date.localeCompare(b.effective_date));
+    return (date: string) => ordered.filter(row => row.effective_date <= date).at(-1)?.value ??
+      (playerHandicap == null ? null : ordered[0]?.value ?? playerHandicap);
+  }, [handicapHistory, playerHandicap]);
   const roundProgressionOption = useMemo(() => buildManagementDualLineChartOption({
     labels: orderedRounds.map((round) => new Intl.DateTimeFormat(dateLocale, { day: "2-digit", month: "short" }).format(new Date(round.start_at))),
     left: {
@@ -1960,10 +1966,10 @@ export default function GolfDashboardPage() {
     right: {
       name: pickLocaleText(locale, "Handicap", "Handicap"),
       axisLabel: pickLocaleText(locale, "HCP", "HCP"),
-      data: orderedRounds.map((round) => handicapForDate(isoToYMD(new Date(round.start_at)))),
+      data: orderedRounds.map((round) => historicalHandicap(isoToYMD(new Date(round.start_at)))),
       color: MANAGEMENT_CHART_COLORS[2],
     },
-  }), [dateLocale, handicapForDate, locale, orderedRounds]);
+  }), [dateLocale, historicalHandicap, locale, orderedRounds]);
 
   const overviewDocuments = useMemo(() => organizationId
     ? documents.filter(document => document.organization_id === organizationId) : documents, [documents, organizationId]);
@@ -2325,11 +2331,12 @@ export default function GolfDashboardPage() {
             <section className={overviewStyles.kpiGrid} aria-label={pickLocaleText(locale, "Indicateurs golf", "Golf indicators")}>
               <article className={overviewStyles.kpiCard}>
                 <div className={overviewStyles.cardTitle}><span><Target size={17} /></span><h2>{t("playerVolume.recommended")}</h2></div>
-                {loading ? <div className={overviewStyles.kpiSkeleton} /> : overviewFtemPercent == null ? <div className={overviewStyles.neutralValue}>—<small>{pickLocaleText(locale, "Objectif indisponible", "Goal unavailable")}</small></div> : <>
+                {loading ? <div className={overviewStyles.kpiSkeleton} /> : overviewFtemPercent == null ? <div className={overviewStyles.neutralValue}>{formatDuration(totalMinutes)}<small>{pickLocaleText(locale, "Objectif indisponible", "Goal unavailable")}</small></div> : <>
                   <strong>{overviewFtemPercent}%</strong>
                   <div className={overviewStyles.progress}><span style={{ width: `${Math.min(100, overviewFtemPercent)}%` }} /></div>
                   <p>{formatDuration(totalMinutes)} / {formatDuration(overviewObjective)}</p>
-                  {trainingVolumeTarget?.level_label ? <small>{trainingVolumeTarget.level_label}</small> : null}
+                  {playerHandicap == null ? <small>{pickLocaleText(locale, "Référence du club · F1", "Club reference · F1", "Clubreferenz · F1", "Riferimento del club · F1")}</small>
+                    : trainingVolumeTarget?.level_label ? <small>{trainingVolumeTarget.level_label}</small> : null}
                 </>}
               </article>
 
@@ -2630,7 +2637,7 @@ export default function GolfDashboardPage() {
               <div style={{ marginTop: 6, fontSize: 11, fontWeight: 900, color: "rgba(0,0,0,0.62)" }}>
                 {pickLocaleText(locale, "Objectif hebdomadaire", "Weekly goal")}:
                 {" "}
-                {pickLocaleText(
+                {playerHandicap == null ? pickLocaleText(locale, "référence F1 du club", "club F1 reference") : pickLocaleText(
                   locale,
                   "calculé semaine par semaine selon l'historique HCP",
                   "calculated week by week from handicap history"

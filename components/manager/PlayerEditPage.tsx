@@ -1,7 +1,8 @@
 "use client";
 import GolfStage from "@/components/passport/GolfStage";
 import HandicapEditor from "./HandicapEditor";
-import type { Passport } from "@/lib/juniorPassport";
+import { stageLabel, stageTitle } from "@/lib/golfStage";
+import { golfStage, type Passport } from "@/lib/juniorPassport";
 
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { managerJuniorFeedback, managerJuniorFormat, managerJuniorDate } from "@/lib/managerJuniorPresentation";
@@ -299,7 +300,7 @@ export default function PlayerEditPage({ memberId }: { memberId: string }) {
       {passport&&<GolfStage p={passport} reload={()=>void loadHandicapHistory()}/>}
       <HandicapEditor club={clubId} player={member.user_id} entries={handicapHistory} training={!!passport&&passport.status!=="ap"} reload={()=>void loadHandicapHistory()}/>
     </>}
-    {tab === "handicap-history" ? <HandicapHistoryView entries={handicapHistory} currentHandicap={form.handicap ? Number(form.handicap) : null} loading={handicapHistoryLoading} error={handicapHistoryError} onRefresh={() => void loadHandicapHistory()} /> : null}
+    {tab === "handicap-history" ? <HandicapHistoryView stage={passport && !handicapHistoryLoading && !handicapHistoryError ? stageLabel(golfStage(passport), locale) : ""} entries={handicapHistory} currentHandicap={form.handicap ? Number(form.handicap) : null} loading={handicapHistoryLoading} error={handicapHistoryError} onRefresh={() => void loadHandicapHistory()} /> : null}
     {tab === "statistics" && member ? <ManagerPlayerStatistics clubId={clubId} playerId={member.user_id} initialSection={requestedTab === "player-documents" || query.get("golf_section") === "documents" ? "documents" : "overview"} initialScope={query.get("statistics_scope") ?? "current"} initialIncludePersonal={query.get("statistics_personal") !== "false"} seasonRange={selectedSeason ? { from: selectedSeason.starts_on, to: selectedSeason.ends_on } : undefined} /> : null}
     {tab === "periodic-report" && member ? <ManagerPeriodicReport clubId={clubId} playerId={member.user_id} familyUrl={`/manager/user-management/players/${memberId}?club=${clubId}${seasonId ? `&season=${seasonId}` : ""}&tab=parent-access`} /> : null}
     {tab === "parent-access" ? <div style={{ display: "grid", gap: 18 }}>
@@ -362,13 +363,13 @@ const handicapNumber = (value: number) => value.toLocaleString(managerLocaleTag(
 return { parentName, formatDate, consentStatusLabel, consentSourceLabel, relationLabel, accessStatusClass, formatHandicapDate, handicapSourceLabel, handicapNumber };
 }
 
-function HandicapHistoryView({ entries, currentHandicap, loading, error, onRefresh }: { entries: HandicapHistoryEntry[]; currentHandicap: number | null; loading: boolean; error: string; onRefresh: () => void }) {
+function HandicapHistoryView({ stage, entries, currentHandicap, loading, error, onRefresh }: { stage: string; entries: HandicapHistoryEntry[]; currentHandicap: number | null; loading: boolean; error: string; onRefresh: () => void }) {
   const { t, locale } = useI18n();
   const { formatHandicapDate, handicapSourceLabel, handicapNumber } = useMemo(() => juniorLabels(t, locale), [t, locale]);
   const chartData = useMemo(() => [...entries].reverse().map((entry) => ({ date: entry.effective_date, handicap: entry.value })), [entries]);
   return <div className={tableStyles.historyStack}>
     <section className={campStyles.panel}>
-      <div className={campStyles.panelHeader}><div><h2>{t("manager.junior.edit.handicapTrend")}</h2><p>{t("manager.junior.edit.handicapHelp")}</p></div><div className={campStyles.actions}><div className={tableStyles.currentHandicap}><span>{t("manager.junior.edit.currentHandicap")}</span><b>{currentHandicap == null || !Number.isFinite(currentHandicap) ? "—" : handicapNumber(currentHandicap)}</b></div><button type="button" className={campStyles.iconButton} title={t("manager.refresh")} aria-label={t("manager.junior.edit.refreshHandicap")} disabled={loading} onClick={onRefresh}><RefreshCw size={15} className={loading ? styles.spin : undefined} /></button></div></div>
+      <div className={campStyles.panelHeader}><div><h2>{t("manager.junior.edit.handicapTrend")}</h2><p>{t("manager.junior.edit.handicapHelp")}</p></div><div className={campStyles.actions}><div className={tableStyles.currentHandicap}><span>{currentHandicap == null && stage ? stageTitle(locale) : t("manager.junior.edit.currentHandicap")}</span><b>{currentHandicap == null || !Number.isFinite(currentHandicap) ? stage || "—" : handicapNumber(currentHandicap)}</b></div><button type="button" className={campStyles.iconButton} title={t("manager.refresh")} aria-label={t("manager.junior.edit.refreshHandicap")} disabled={loading} onClick={onRefresh}><RefreshCw size={15} className={loading ? styles.spin : undefined} /></button></div></div>
       {error ? <div className={actionStyles.errorAlert} role="alert">{managerJuniorFeedback(t, error)}</div> : loading ? <ListLoadingBlock label={t("manager.junior.edit.loadingHistory")} /> : chartData.length === 0 ? <div className={campStyles.empty}>{t("manager.junior.edit.noHandicap")}</div> : <div className={tableStyles.chart} role="img" aria-label={t("manager.junior.edit.handicapChart")}><JuniorHandicapChart chartData={chartData} formatHandicapDate={formatHandicapDate} handicapNumber={handicapNumber} label={t("manager.settings.volume.handicap")} /></div>}
     </section>
     <section className={campStyles.panel}>

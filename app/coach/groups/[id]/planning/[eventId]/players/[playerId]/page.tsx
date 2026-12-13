@@ -1,4 +1,5 @@
 "use client";
+import { stageLabel, type GolfStage } from "@/lib/golfStage";
 
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
@@ -30,7 +31,7 @@ type ProfileRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  handicap: number | null;
+  golfStage?: GolfStage; handicap: number | null;
   avatar_url: string | null;
 };
 
@@ -209,7 +210,7 @@ function StatBar({ icon, label, value }: { icon: ReactNode; label: string; value
 }
 
 export default function CoachEventPlayerDetailPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const params = useParams<{ id: string; eventId: string; playerId: string }>();
   const groupId = String(params?.id ?? "").trim();
   const eventId = String(params?.eventId ?? "").trim();
@@ -413,7 +414,7 @@ export default function CoachEventPlayerDetailPage() {
                       <div style={{ fontSize: 11, letterSpacing: 0.8, fontWeight: 900, color: "rgba(0,0,0,0.58)" }}>FICHE JOUEUR</div>
                       <div style={{ fontWeight: 980, fontSize: 20 }} className="truncate">{nameOf(player.first_name, player.last_name)}</div>
                       <div style={{ fontSize: 12, fontWeight: 850, color: "rgba(0,0,0,0.65)" }}>
-                        Handicap {typeof player.handicap === "number" ? Number(player.handicap).toFixed(1) : "—"}
+                        {stageLabel(player.golfStage, locale) || ("Handicap " + (player.handicap?.toFixed(1) ?? "—"))}
                       </div>
                     </div>
                   </div>

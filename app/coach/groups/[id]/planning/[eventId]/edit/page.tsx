@@ -1,4 +1,5 @@
 "use client";
+import { stageLabel, type GolfStage } from "@/lib/golfStage";
 
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
@@ -82,7 +83,7 @@ type ProfileLite = {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  handicap?: number | null;
+  golfStage?: GolfStage; handicap?: number | null;
   avatar_url?: string | null;
 };
 type EventAttendeeLite = {
@@ -1371,7 +1372,7 @@ export default function CoachEventEditPage() {
                                 <div style={{ minWidth: 0 }}>
                                   <div className={formStyles.personName}>{fullName(p)}</div>
                                   <div style={{ opacity: 0.7, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
-                                    {t("coach.directory.handicap")} {typeof p?.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"}
+                                    {stageLabel(p?.golfStage, locale) || (t("coach.directory.handicap") + " " + (typeof p?.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"))}
                                   </div>
                                 </div>
                               </div>
@@ -1433,7 +1434,7 @@ export default function CoachEventEditPage() {
                                   <div style={{ minWidth: 0 }}>
                                     <div className={formStyles.personName}>{fullName(p)}</div>
                                     <div style={{ opacity: 0.7, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
-                                      {t("coach.directory.handicap")} {typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"}
+                                      {stageLabel(p?.golfStage, locale) || (t("coach.directory.handicap") + " " + (typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"))}
                                     </div>
                                   </div>
                                 </div>
@@ -1492,7 +1493,7 @@ export default function CoachEventEditPage() {
                                   <div style={{ minWidth: 0 }}>
                                     <div className={formStyles.personName}>{fullName(p)}</div>
                                     <div style={{ opacity: 0.7, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
-                                      {t("coach.directory.handicap")} {typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"}
+                                      {stageLabel(p?.golfStage, locale) || (t("coach.directory.handicap") + " " + (typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1 }).format(p.handicap) : "—"))}
                                     </div>
                                   </div>
                                 </div>

@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { coachRosterPlayerIds } from "@/lib/server/coachRoster";
 import { authorizedCoachPlayers } from "@/lib/coachAccess";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -89,10 +90,15 @@ export async function loadCoachGroupPlanning(db: SupabaseClient, callerId: strin
     const profile = profiles.get(id);
     return { id, first_name: profile?.first_name ?? null, last_name: profile?.last_name ?? null, avatar_url: profile?.avatar_url ?? null };
   };
-  const preparation = await loadCoachPreparationStatus(db, callerId, events);
+  const [preparation, stages] = await Promise.all([
+    loadCoachPreparationStatus(db, callerId, events),
+    readGolfStages(db, [...fullAccess].map(player => ({
+      org: group.club_id, player, handicap: profiles.get(player)?.handicap ?? null,
+    }))),
+  ]);
   return {
     group_players: visibleRoster.map(row => ({ ...row, can_access_details: fullAccess.has(row.player_user_id),
-      profiles: { ...person(row.player_user_id), handicap: fullAccess.has(row.player_user_id) ? profiles.get(row.player_user_id)?.handicap ?? null : null } })),
+      profiles: { ...person(row.player_user_id), golfStage: stages.get(row.player_user_id)?.[group.club_id], handicap: fullAccess.has(row.player_user_id) ? profiles.get(row.player_user_id)?.handicap ?? null : null } })),
     coachClubCount: await coachClubCount(db, callerId),
     group: { id: group.id, name: group.name, club_id: group.club_id }, club_name: clubResult.data?.name ?? null, can_plan: canPlan,
     events: events.map((event) => ({

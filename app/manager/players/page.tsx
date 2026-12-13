@@ -1,4 +1,5 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -11,7 +12,7 @@ import { managerFormat, managerLocaleTag } from "@/lib/managerLocale";
 type Club = { id: string; name: string | null };
 type Player = {
   id: string; first_name: string | null; last_name: string | null;
-  avatar_url: string | null; handicap: number | null; sex: string | null;
+  avatar_url: string | null; golfStages?: ClubStages; handicap: number | null; sex: string | null;
   club_ids: string[]; club_names: string[];
 };
 type Directory = { clubs: Club[]; players: Player[] };
@@ -41,7 +42,7 @@ export default function ManagerPlayersPage() {
       if (selectedClub !== "all" && !player.club_ids.includes(selectedClub)) return false;
       if (sexFilter === "none" && player.sex) return false;
       if (sexFilter !== "all" && sexFilter !== "none" && player.sex !== sexFilter) return false;
-      const haystack = `${fullName(player)} ${player.club_names.join(" ")}`.toLocaleLowerCase(managerLocaleTag(locale));
+      const haystack = `${fullName(player)} ${player.club_names.join(" ")} ${clubStageLabel(player.golfStages, selectedClub, locale)}`.toLocaleLowerCase(managerLocaleTag(locale));
       return !term || haystack.includes(term);
     }).sort((a, b) => (a.last_name ?? "").localeCompare(b.last_name ?? "", managerLocaleTag(locale)) || (a.first_name ?? "").localeCompare(b.first_name ?? "", managerLocaleTag(locale)));
   }, [directory.data, ready, query, selectedClub, sexFilter, locale]);
@@ -69,7 +70,7 @@ export default function ManagerPlayersPage() {
         return <Link key={player.id} href={`/manager/players/${player.id}?returnTo=${encodeURIComponent("/manager/players")}`} className="marketplace-link" aria-label={managerFormat(t,"manager.legacyPlayers.open",{name})}>
           <div className="marketplace-item"><div className="marketplace-row" style={{ gridTemplateColumns: "56px 1fr", alignItems: "center" }}>
             <div style={avatarBoxStyle}>{player.avatar_url ? <img src={player.avatar_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}/> : initials(player)}</div>
-            <div className="marketplace-body"><div className="marketplace-item-title">{name}</div><div className="marketplace-meta">{tr("sex")}: {sexLabel(player.sex)} • {tr("handicap")} {typeof player.handicap === "number" ? new Intl.NumberFormat(managerLocaleTag(locale),{minimumFractionDigits:1,maximumFractionDigits:1}).format(player.handicap) : "—"}</div><div className="marketplace-meta">{player.club_names.join(" • ") || tr("club")}</div></div>
+            <div className="marketplace-body"><div className="marketplace-item-title">{name}</div><div className="marketplace-meta">{tr("sex")}: {sexLabel(player.sex)} • {clubStageLabel(player.golfStages, selectedClub, locale) || (tr("handicap") + " " + (typeof player.handicap === "number" ? new Intl.NumberFormat(managerLocaleTag(locale),{minimumFractionDigits:1,maximumFractionDigits:1}).format(player.handicap) : "—"))}</div><div className="marketplace-meta">{player.club_names.join(" • ") || tr("club")}</div></div>
           </div></div>
         </Link>;
       })}</div>}

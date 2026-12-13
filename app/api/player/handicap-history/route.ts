@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import {saveHandicap} from "@/lib/server/saveHandicap";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -48,7 +49,16 @@ export async function GET(req: NextRequest) {
     const entries = await listEntries(supabaseAdmin, auth.userId);
     const profile=await supabaseAdmin.from("profiles").select("handicap").eq("id",auth.userId).single();
     if(profile.error) throw profile.error;
-    return NextResponse.json({ entries, current_handicap:profile.data.handicap, can_edit:profile.data.handicap!=null });
+    let golfStages;
+    if (profile.data.handicap == null) {
+      const memberships = await supabaseAdmin.from("club_members").select("club_id")
+        .eq("user_id", auth.userId).eq("role", "player").eq("is_active", true);
+      if (memberships.error) throw memberships.error;
+      const stages = await readGolfStages(supabaseAdmin, (memberships.data ?? []).map(row =>
+        ({ org: row.club_id, player: auth.userId, handicap: null })));
+      golfStages = stages.get(auth.userId);
+    }
+    return NextResponse.json({ entries, golfStages, current_handicap:profile.data.handicap, can_edit:profile.data.handicap!=null });
   } catch (error: unknown) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Server error" }, { status: 500 });
   }

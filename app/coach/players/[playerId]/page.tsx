@@ -1,4 +1,6 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
+import { objectiveForMonth, pickTrainingVolumeTarget, trainingHandicapForDate } from "@/lib/trainingVolumeReference";
 import { useTrainingDurationDisplay } from "@/components/golf/TrainingDurationPreference";
 import { useRetainedLoading } from "@/lib/useRetainedLoading";
 
@@ -204,7 +206,7 @@ type ProfileLite = {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  handicap: number | null;
+  golfStages?: ClubStages; handicap: number | null;
   avatar_url: string | null;
 };
 
@@ -336,33 +338,6 @@ function parseMonthArray(values: unknown): number[] {
     uniq.add(n);
   }
   return Array.from(uniq);
-}
-
-function pickTrainingVolumeTarget(
-  handicap: number | null | undefined,
-  rows: TrainingVolumeTargetRow[]
-): TrainingVolumeTargetRow | null {
-  if (!rows.length) return null;
-  if (typeof handicap !== "number" || !Number.isFinite(handicap)) return rows[0] ?? null;
-  const matched = rows.find((row) => {
-    if (typeof row.handicap_min !== "number" || typeof row.handicap_max !== "number") return false;
-    const lo = Math.min(row.handicap_min, row.handicap_max);
-    const hi = Math.max(row.handicap_min, row.handicap_max);
-    return handicap >= lo && handicap <= hi;
-  });
-  return matched ?? rows[0] ?? null;
-}
-
-function objectiveForMonth(
-  target: TrainingVolumeTargetRow | null,
-  seasonMonths: number[],
-  offseasonMonths: number[],
-  month: number
-) {
-  if (!target) return 0;
-  const inSeason =
-    seasonMonths.includes(month) || (!offseasonMonths.includes(month) && seasonMonths.length > 0);
-  return inSeason ? target.minutes_inseason : target.minutes_offseason;
 }
 
 function compareYmd(a: string, b: string) {
@@ -1303,6 +1278,7 @@ function presetToSelectValue(p: Preset): Preset {
   const filteredPrevItems = prevItems;
   const totalMinutes = trainingVolumeSummary?.current.minutes ?? 0;
   const displayedTrainingCount = trainingVolumeSummary?.current.count ?? 0;
+  const stage = clubStageLabel(playerProfile?.golfStages, "all", locale);
   const trainingLevel = trainingVolumeLevelFromDb ?? "—";
   const trainingVolumeObjective = trainingVolumeObjectiveFromDb ?? 0;
   const weeklyObjectiveMinutes = useMemo(
@@ -1310,17 +1286,8 @@ function presetToSelectValue(p: Preset): Preset {
     [trainingVolumeObjective]
   );
   const handicapForDate = useMemo(() => {
-    const sortedAsc = [...handicapHistory].sort((a, b) => compareYmd(a.effective_date, b.effective_date));
-    return (ymd: string) => {
-      if (sortedAsc.length === 0) return playerHandicap;
-      let active: HandicapHistoryEntry | null = null;
-      for (const entry of sortedAsc) {
-        if (compareYmd(entry.effective_date, ymd) <= 0) active = entry;
-        else break;
-      }
-      if (active) return active.value;
-      return sortedAsc[0]?.value ?? playerHandicap;
-    };
+    const history = handicapHistory.map(row => ({ effectiveDate: row.effective_date, value: row.value }));
+    return (ymd: string) => trainingHandicapForDate(ymd, history, playerHandicap);
   }, [handicapHistory, playerHandicap]);
   const displayedTrainingVolumeObjective = useMemo(() => {
     if (!fromDate || !toDate) return weeklyObjectiveMinutes;
@@ -1370,7 +1337,7 @@ function presetToSelectValue(p: Preset): Preset {
         const weeklyTargetsJson = await weeklyTargetsRes.json().catch(() => ({}));
         if (weeklyTargetsRes.ok) {
           const bestConfig = ((weeklyTargetsJson?.configs ?? []) as TrainingVolumeClubConfig[]).slice().sort((a, b) => {
-            const handicap = Number(weeklyTargetsJson?.current_handicap);
+            const handicap = weeklyTargetsJson?.current_handicap ?? null;
             return objectiveForMonth(pickTrainingVolumeTarget(handicap, b.rows), b.season_months, b.offseason_months, new Date().getMonth() + 1)
               - objectiveForMonth(pickTrainingVolumeTarget(handicap, a.rows), a.season_months, a.offseason_months, new Date().getMonth() + 1);
           })[0];
@@ -1378,7 +1345,7 @@ function presetToSelectValue(p: Preset): Preset {
           const currentSeason = seasons.find((season) => season.is_current) ?? seasons[0] ?? null;
           setCurrentClubSeason(currentSeason);
           setPreviousClubSeason(currentSeason ? seasons.find((season) => season.starts_on < currentSeason.starts_on) ?? null : null);
-          const currentHandicap = Number(weeklyTargetsJson?.current_handicap);
+          const currentHandicap = weeklyTargetsJson?.current_handicap ?? null;
           setPlayerHandicap(Number.isFinite(currentHandicap) ? currentHandicap : null);
           setHandicapHistory(
             Array.isArray(weeklyTargetsJson?.handicap_history)
@@ -1877,7 +1844,8 @@ function presetToSelectValue(p: Preset): Preset {
     const netFromOm = omScoresByRoundId[selectedCompetitionRound.id]?.net ?? null;
     const totalNet =
       netFromOm ??
-      (typeof totalGross === "number" ? totalGross - Number(selectedCompetitionRound.handicap_start ?? 0) : null);
+      (typeof totalGross === "number" && typeof selectedCompetitionRound.handicap_start === "number"
+        ? totalGross - selectedCompetitionRound.handicap_start : null);
 
     const puttsTotal = selectedCompetitionHoles.reduce(
       (sum, h) => sum + (typeof h.putts === "number" ? h.putts : 0),
@@ -3233,7 +3201,7 @@ function presetToSelectValue(p: Preset): Preset {
       {!accessChecked ? <section className={managerStyles.panel}><CompactLoadingBlock label={t("common.loading")} /></section> : null}
       {error && <div className={managerStyles.alertError} role="alert">{error}</div>}
       <section className={managerStyles.panel} aria-label="Identité sportive">
-        <CoachPlayerIdentity avatarUrl={playerAvatarUrl} name={fullName(playerProfile)} initials={initials(playerProfile)} handicap={playerProfile?.handicap} />
+        <CoachPlayerIdentity avatarUrl={playerAvatarUrl} name={fullName(playerProfile)} initials={initials(playerProfile)} handicap={playerProfile?.handicap} stage={stage} />
       </section>
       <ManagerStatisticsTabs<DashboardSection> items={visibleSectionTabs.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeSection} onChange={setActiveSection} ariaLabel="Sections du junior" mobileSelect />
 
@@ -3599,7 +3567,7 @@ function presetToSelectValue(p: Preset): Preset {
               <div className={playerStyles.statisticsMetric}><span>Parcours</span><b>{rounds.length || "—"}</b></div>
               <div className={playerStyles.statisticsMetric}><span>Trous documentés</span><b>{holeAgg.holesPlayed || "—"}</b></div>
               <div className={playerStyles.statisticsMetric}><span>GIR</span><b>{keyKpisUI.girPct == null ? "—" : `${keyKpisUI.girPct} %`}</b></div>
-              <div className={playerStyles.statisticsMetric}><span>Handicap actuel</span><b>{typeof playerHandicap === "number" ? playerHandicap.toFixed(1) : "—"}</b></div>
+              <div className={playerStyles.statisticsMetric}><span>{stage ? "Statut golf" : "Handicap actuel"}</span><b>{stage || playerProfile?.handicap?.toFixed(1) || "—"}</b></div>
             </div>
             ) : null}
 

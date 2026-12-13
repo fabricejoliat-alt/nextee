@@ -1,9 +1,11 @@
+import { objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 import { resolveCoachPlayerAccess } from "@/app/api/coach/players/_access";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireCaller } from "@/app/api/messages/_lib";
 
 type TrainingVolumeTargetRow = {
   level_label: string;
+  ftem_code: string;
   motivation_text?: string | null;
   handicap_min: number | null;
   handicap_max: number | null;
@@ -21,34 +23,6 @@ function parseMonthArray(values: unknown): number[] {
     uniq.add(n);
   }
   return Array.from(uniq);
-}
-
-function pickTrainingVolumeTarget(
-  handicap: number | null | undefined,
-  rows: TrainingVolumeTargetRow[]
-): TrainingVolumeTargetRow | null {
-  if (!rows.length) return null;
-  if (typeof handicap !== "number" || !Number.isFinite(handicap)) return rows[0] ?? null;
-
-  const matched = rows.find((row) => {
-    if (typeof row.handicap_min !== "number" || typeof row.handicap_max !== "number") return false;
-    const lo = Math.min(row.handicap_min, row.handicap_max);
-    const hi = Math.max(row.handicap_min, row.handicap_max);
-    return handicap >= lo && handicap <= hi;
-  });
-  return matched ?? rows[0] ?? null;
-}
-
-function objectiveForMonth(
-  target: TrainingVolumeTargetRow | null,
-  seasonMonths: number[],
-  offseasonMonths: number[],
-  month: number
-) {
-  if (!target) return 0;
-  const inSeason =
-    seasonMonths.includes(month) || (!offseasonMonths.includes(month) && seasonMonths.length > 0);
-  return inSeason ? target.minutes_inseason : target.minutes_offseason;
 }
 
 export async function GET(
@@ -86,7 +60,7 @@ export async function GET(
             .maybeSingle(),
           supabaseAdmin
             .from("training_volume_targets")
-            .select("level_label,motivation_text,handicap_min,handicap_max,minutes_offseason,minutes_inseason,sort_order")
+            .select("ftem_code,level_label,motivation_text,handicap_min,handicap_max,minutes_offseason,minutes_inseason,sort_order")
             .eq("organization_id", clubId)
             .order("sort_order", { ascending: true }),
         ]);

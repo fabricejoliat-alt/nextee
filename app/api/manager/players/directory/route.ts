@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -63,11 +64,13 @@ export async function GET(req: NextRequest) {
       if (error) throw error;
       profiles.push(...((data ?? []) as Profile[]));
     }
+    const stages = await readGolfStages(db, profiles.flatMap(profile =>
+      [...(playerClubs.get(profile.id) ?? [])].map(org => ({ org, player: profile.id, handicap: profile.handicap }))));
     return NextResponse.json({
       clubs,
       players: profiles.filter((profile) => playerClubs.has(profile.id)).map((profile) => {
         const ids = Array.from(playerClubs.get(profile.id)!);
-        return { ...profile, club_ids: ids, club_names: ids.map((id) => clubById.get(id)?.name ?? "Club") };
+        return { ...profile, golfStages: stages.get(profile.id), club_ids: ids, club_names: ids.map((id) => clubById.get(id)?.name ?? "Club") };
       }),
     });
   } catch {

@@ -39,7 +39,7 @@ test("missing FTEM settings leave the reference unknown instead of inventing a t
 const reference = loadManagerModule<typeof import("../lib/trainingVolumeReference.ts")>("lib/trainingVolumeReference.ts", {});
 test("Player fallbacks retain the earliest historical handicap, first target and unspecified season months", () => {
   const target = objective.configs[0].targets[0];
-  assert.equal(reference.pickTrainingVolumeTarget(null, [target]), target);
+  assert.equal(reference.pickTrainingVolumeTarget(null, [target]), null);
   assert.equal(reference.pickTrainingVolumeTarget(100, [target]), target);
   assert.equal(reference.pickTrainingVolumeTarget(20, [{ ...target, handicap_min: 36, handicap_max: 15 }])?.ftem_code, "T1");
   assert.equal(reference.trainingHandicapForDate("2026-09-01", [{ effectiveDate: "2026-10-01", value: 10 }], 20), 10);
@@ -60,4 +60,21 @@ test("November's monthly recommendation includes the October Monday and the Nove
   const minutes = reference.calculateWeeklyTrainingObjective(range, config).minutes;
   assert.equal(minutes, 58 * 60);
   assert.equal(Math.round((37 * 60 + 10) / minutes! * 100), 64);
+});
+
+test("No current handicap uses only the club's F1 schedule, regardless of row order or suspended history", () => {
+  const base = objective.configs[0].targets[0];
+  const scratch = { ...base, ftem_code: "T3", handicap_min: 0, handicap_max: 5 };
+  const f1 = { ...base, ftem_code: "F1", handicap_min: 54, handicap_max: 54, minutes_inseason: 90, minutes_offseason: 60 };
+  assert.equal(reference.pickTrainingVolumeTarget(null, [scratch, f1]), f1);
+  assert.equal(reference.pickTrainingVolumeTarget(null, [base, scratch]), null);
+  assert.equal(reference.pickTrainingVolumeTarget(0, [f1, scratch]), scratch);
+  const config = {
+    currentHandicap: null,
+    handicapHistory: [{ effectiveDate: "2026-01-01", value: 0 }],
+    configs: [{ seasonMonths: [9], offseasonMonths: [8], targets: [base, scratch, f1] }],
+  };
+  const range = { from: "2026-09-01", to: "2026-09-14" };
+  assert.deepEqual(managerTrainingVolumeSeries(range, [], config).map(row => row.objective), [60, 90, 90]);
+  assert.equal(reference.calculateWeeklyTrainingObjective(range, config).minutes, 240);
 });

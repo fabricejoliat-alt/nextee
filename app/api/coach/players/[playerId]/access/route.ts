@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { requestedOrganizationId } from "@/lib/organizationPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireCaller } from "@/app/api/messages/_lib";
@@ -35,6 +36,8 @@ export async function GET(
     if (profileRes.error) return NextResponse.json({ error: profileRes.error.message }, { status: 400 });
     if (clubsRes.error) return NextResponse.json({ error: clubsRes.error.message }, { status: 400 });
 
+    const stages = await readGolfStages(supabaseAdmin, profileRes.data ? access.sensitiveClubIds.map(org =>
+      ({ org, player: playerId, handicap: profileRes.data!.handicap })) : []);
     return NextResponse.json({
       access: {
         coach_club_count: clubCount,
@@ -42,7 +45,7 @@ export async function GET(
         sensitive_club_ids: access.sensitiveClubIds,
         can_access_sensitive_sections: access.canAccessSensitiveSections,
       },
-      profile: profileRes.data ?? null,
+      profile: profileRes.data ? { ...profileRes.data, golfStages: stages.get(playerId) } : null,
       organizations: (clubsRes.data ?? [])
         .map((club: any) => String(club?.name ?? "").trim())
         .filter(Boolean),

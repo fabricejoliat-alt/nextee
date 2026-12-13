@@ -11,7 +11,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { createPortal } from "react-dom";
 import { PlayerHomeBootstrapContext } from "@/components/player/PlayerHomeBootstrapContext";
 import AnimatedProgressRing from "@/components/player/AnimatedProgressRing";
-import Image from "next/image";
+import HomeValidationsCard from "./HomeValidationsCard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -21,8 +21,8 @@ import { loadPlayerMarketplace } from "@/lib/playerMarketplaceRead";
 import { readClientPageCache, writeClientPageCache } from "@/lib/clientPageCache";
 import { calculateWeeklyTrainingObjective, objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 import type { PlayerHomeSummary } from "@/lib/playerHomeSummary";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ClipboardCheck, Newspaper, ShieldCheck, Target, type LucideIcon } from "lucide-react";
-import { activeLevel, skills, photo } from "@/lib/juniorPassport";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ClipboardCheck, Newspaper, Target, type LucideIcon } from "lucide-react";
+import { stageLabel } from "@/lib/golfStage";
 import type { ValidationDashboardPayload } from "@/lib/validations";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { pickLocaleText } from "@/lib/i18n/pickLocaleText";
@@ -957,19 +957,6 @@ export default function PlayerHomePage() {
     .filter((item) => isClubAttendanceEventType(item.event.event_type))
     .filter((item) => attendeeStatusByEventId[item.event.id] == null || attendeeStatusByEventId[item.event.id] === "expected")
     .slice(0, 2);
-  const validationHighlights = useMemo(() => {
-    const sections = validationDashboard?.sections
-      .filter((section) => section.is_active && section.exercises.length > 0)
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .slice(0, 4) ?? [];
-    return sections.map((section) => {
-      const next = section.exercises.find((exercise) => exercise.is_unlocked && !exercise.is_validated)
-        ?? section.exercises.find((exercise) => !exercise.is_validated)
-        ?? section.exercises.at(-1)
-        ?? null;
-      return { section, next };
-    });
-  }, [validationDashboard]);
   const allNewsHref = useMemo(() => {
     if (viewerRole === "parent" && effectiveUserId) {
       return `/player/news?child_id=${encodeURIComponent(effectiveUserId)}`;
@@ -1026,8 +1013,9 @@ export default function PlayerHomePage() {
 
             <div className="hero-sub">
               <div>
-                Handicap {typeof profile?.handicap === "number" ? profile.handicap.toFixed(1) : "—"}
-                {trainingVolumeLevel ? ` • ${trainingVolumeLevel}` : ""}
+                {typeof profile?.handicap === "number"
+                  ? "Handicap " + profile.handicap.toFixed(1) + (trainingVolumeLevel ? " • " + trainingVolumeLevel : "")
+                  : stageLabel(validationDashboard?.golfStage, locale) || (validationsLoading ? "" : "Handicap —")}
               </div>
             </div>
 
@@ -1144,33 +1132,7 @@ export default function PlayerHomePage() {
           <section className={styles.learningSection}>
             <div className={styles.benchmarksHeader}><div><h2>{pickLocaleText(locale, "Mon parcours d’apprentissage", "My learning journey")}</h2><p>{pickLocaleText(locale, "Progresser dans mon jeu et enrichir mes connaissances.", "Improve my game and grow my knowledge.")}</p></div></div>
             <div className={styles.learningGrid}>
-              <section className={`${playerUiStyles.panel} ${styles.homeValidationCard}`}>
-                <div className={`${playerUiStyles.panelHeader} ${styles.learningCardHeader}`}><div><h2>{pickLocaleText(locale, "Mes prochaines validations", "My next validations")}</h2><p>{pickLocaleText(locale, "Les prochains objectifs de chaque section.", "The next goal in each section.")}</p></div><Link className={playerUiStyles.textLink} href="/player/validations" aria-label={pickLocaleText(locale, "Toutes mes validations", "All my validations")}><ArrowRight size={16} /></Link></div>
-                {validationsLoading ? <div className={`${playerUiStyles.skeleton} ${styles.homeValidationLoading}`}><span /><span /><span /><span /></div> : validationDashboard?.passports?.some(p=>p.status!=="ap") ? validationDashboard.passports.filter(p=>p.status!=="ap").map(p=>{
-                  const level=activeLevel(p.marks,p.medal);
-                  const next=skills.find(([id])=>!p.marks.some(m=>m.level===level&&m.skill===id&&m.passed));
-                  return <Link className={styles.validationHomeItem} href="/player/validations" key={p.org}>{next&&<span className={styles.validationThumbnail}><img alt="" src={photo(level,next[0])}/></span>}<span className={styles.validationHomeContent}><strong>Mon chemin vers l’AP · {level}</strong><small>{next?next[1]:"Badge Or obtenu"}</small></span><ArrowRight size={16}/></Link>;
-                }) : validationHighlights.length ? (
-                  <div className={`${playerUiStyles.eventList} ${styles.alignedCardContent}`}>
-                    {validationHighlights.map(({ section, next }) => {
-                      const attempts = next?.attempts.length ?? 0;
-                      const href = `/player/validations?section_id=${encodeURIComponent(section.id)}${next ? `&exercise_id=${encodeURIComponent(next.id)}` : ""}`;
-                      return <Link key={section.id} href={href} className={styles.validationHomeItem}>
-                        <span className={styles.validationThumbnail}>
-                          {next?.illustration_url ? <Image src={next.illustration_url} alt="" fill sizes="92px" /> : <ShieldCheck size={22} aria-hidden="true" />}
-                        </span>
-                        <span className={styles.validationHomeContent}>
-                          <small>{section.name}</small>
-                          <b>{next?.name ?? pickLocaleText(locale, "Parcours terminé", "Journey completed")}</b>
-                          <span>{attempts} {pickLocaleText(locale, attempts > 1 ? "tentatives" : "tentative", attempts > 1 ? "attempts" : "attempt")}</span>
-                        </span>
-                        <ArrowRight size={16} aria-hidden="true" />
-                      </Link>;
-                    })}
-                  </div>
-                ) : <Link className={styles.homeValidationEmpty} href="/player/validations"><ShieldCheck size={22} /><span>{pickLocaleText(locale, "Découvrir mon parcours de validations", "Discover my validation journey")}</span><ArrowRight size={16} /></Link>}
-              </section>
-
+              <HomeValidationsCard locale={locale} dashboard={validationDashboard} loading={validationsLoading} />
               <PlayerRulesHomeCard locale={locale} />
               <PlayerEtiquetteHomeCard locale={locale} />
             </div>

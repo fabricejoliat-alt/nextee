@@ -1,4 +1,5 @@
 "use client";
+import { stageLabel, stageTitle, type GolfStage } from "@/lib/golfStage";
 
 import ManagerPlayerDocuments from "./ManagerPlayerDocuments";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -35,7 +36,7 @@ type Stats = {
     attendance: { rate: number | null; present: number; denominator: number };
     training: { minutes: number; sessions: number; averageMinutes: number | null; weeklyAverageMinutes: number | null; objectiveMinutes: number | null; objectiveRate: number | null; ftemCode: string | null; ftemLabel: string | null; change: number | null };
     regularity: { rate: number | null; activeWeeks: number; totalWeeks: number; longestStreak: number; inactiveWeeks: number };
-    handicap: { end: number | null; change: number | null };
+    handicap: { stage?: GolfStage; end: number | null; change: number | null };
     play: { competitions: number; rounds: number; holes: number; results: number };
     evaluations: { coachCompleted: number; playerCompleted: number; expected: number; completionRate: number | null };
   };
@@ -158,7 +159,7 @@ function Overview({ stats, onSelect }: { stats: Stats; onSelect: (section: Secti
     <Kpi label={t("manager.junior.stats.attendanceIndex")} main={value(o.attendance.rate, " %")} detail={format("attendanceDetail", { present: value(o.attendance.present), total: value(o.attendance.denominator) })} icon={<CheckCircle2 size={18} />} onClick={() => onSelect("attendance")} />
     <Kpi label={t("manager.settings.volume.title")} main={minutes(o.training.minutes)} detail={o.training.objectiveMinutes == null ? t("manager.junior.stats.noObjective") : format("reference", { duration: minutes(o.training.objectiveMinutes) })} icon={<Clock3 size={18} />} onClick={() => onSelect("training")} />
     <Kpi label={t("manager.junior.stats.objective")} main={value(o.training.objectiveRate, " %")} detail={o.training.ftemCode ? `${o.training.ftemCode} · ${o.training.ftemLabel}` : t("manager.junior.stats.noLevel")} icon={<Target size={18} />} onClick={() => onSelect("training")} />
-    <Kpi label={t("manager.junior.edit.currentHandicap")} main={value(o.handicap.end)} detail={o.handicap.change == null ? t("manager.junior.stats.noTrend") : format(o.handicap.change > 0 ? "improvement" : "change", { value: value(Math.abs(o.handicap.change)) })} icon={<TrendingDown size={18} />} onClick={() => onSelect("play")} />
+    <Kpi label={o.handicap.stage ? stageTitle(locale) : t("manager.junior.edit.currentHandicap")} main={stageLabel(o.handicap.stage, locale) || value(o.handicap.end)} detail={o.handicap.stage ? "" : o.handicap.change == null ? t("manager.junior.stats.noTrend") : format(o.handicap.change > 0 ? "improvement" : "change", { value: value(Math.abs(o.handicap.change)) })} icon={<TrendingDown size={18} />} onClick={() => onSelect("play")} />
     <Kpi label={t("manager.junior.stats.play")} main={`${value(o.play.competitions)} / ${value(o.play.rounds)}`} detail={format("documentedHoles", { count: value(o.play.holes) })} icon={<Flag size={18} />} onClick={() => onSelect("play")} />
     <Kpi label={t("manager.performance.evaluations")} main={`${value(o.evaluations.coachCompleted)} / ${value(o.evaluations.expected)}`} detail={t("manager.junior.stats.coachCompletedDetail")} icon={<CheckCircle2 size={18} />} onClick={() => onSelect("evaluations")} />
   </section>

@@ -1,3 +1,4 @@
+import { calculateWeeklyTrainingObjective } from "@/lib/trainingVolumeReference";
 import { periodicReportLabels, periodicReportSummary } from "@/lib/periodicReportPresentation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calculateAttendance, calculateProratedTrainingObjective, calculateRegularity, handicapProgression, uniqueTrainingRows } from "@/lib/playerStatistics";
@@ -59,13 +60,19 @@ export async function buildPeriodicReportContent(db: SupabaseClient, config: Rep
   const handicapHistory = (handicaps.data ?? []).map((row) => ({ effectiveDate: String(row.effective_date), value: Number(row.value) })).filter((row) => Number.isFinite(row.value));
   const currentHandicap = typeof profile.data?.handicap === "number" ? profile.data.handicap : null;
   const handicap = handicapProgression(handicapHistory, period, currentHandicap);
-  const objective = calculateProratedTrainingObjective({
+  const volume = {
     range: period,
     seasonMonths: (settings.data?.season_months ?? []).map(Number),
     targets: (targets.data ?? []).map((row) => ({ ...row, handicap_min: row.handicap_min == null ? null : Number(row.handicap_min), handicap_max: row.handicap_max == null ? null : Number(row.handicap_max), minutes_offseason: Number(row.minutes_offseason ?? 0), minutes_inseason: Number(row.minutes_inseason ?? 0) })),
     handicapHistory,
     currentHandicap,
-  });
+  };
+  const objective = currentHandicap == null
+    ? calculateWeeklyTrainingObjective(period, {
+        configs: [{ targets: volume.targets, seasonMonths: volume.seasonMonths, offseasonMonths: (settings.data?.offseason_months ?? []).map(Number) }],
+        currentHandicap, handicapHistory,
+      })
+    : calculateProratedTrainingObjective(volume);
   const objectiveRate = objective.minutes && objective.minutes > 0 ? round1((minutes / objective.minutes) * 100) : null;
   const competitionRows = (rounds.data ?? []).filter((row) => row.round_type === "competition");
   const feedbackEventIds = new Set((periodEvents.data ?? []).map((event) => String(event.id)));

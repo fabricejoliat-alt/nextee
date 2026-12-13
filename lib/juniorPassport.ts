@@ -102,7 +102,8 @@ export type Passport = {
   manager?: boolean;
   practiced?: string[];
 };
-export function earned(marks: Mark[], level: Level, medal?: Level) {
+type SkillResult = Pick<Mark, "level" | "skill" | "passed">;
+export function earned(marks: SkillResult[], level: Level, medal?: Level) {
   return levels
     .slice(0, levels.indexOf(level) + 1)
     .every(
@@ -200,7 +201,7 @@ export const ruleSituations: Record<
   },
 };
 
-export function golfStage(p: Passport) {
+export function golfStage(p: Pick<Passport, "status" | "medal"> & { marks: SkillResult[] }) {
   if (p.status === "ap") return "ap";
   return (
     [...levels].reverse().find((level) => earned(p.marks, level, p.medal)) ??
@@ -319,4 +320,18 @@ export function exerciseCard(level: Level, skill: Skill) {
         ][index],
       };
   }
+}
+
+/** Show one upcoming exercise from each family before filling the remaining slots. */
+export function passportHighlights(p: Passport) {
+  if (p.status === "ap" || earned(p.marks, "Or", p.medal)) return null;
+  const level = activeLevel(p.marks, p.medal);
+  const pending = skills.filter(([id]) =>
+    !p.marks.some(mark => mark.level === level && mark.skill === id && mark.passed)
+  );
+  const first = pending.filter(([, , group], index) =>
+    pending.findIndex(item => item[2] === group) === index
+  );
+  const next = [...first, ...pending.filter(skill => !first.includes(skill))].slice(0, 4);
+  return { level, count: skills.length - pending.length, next };
 }

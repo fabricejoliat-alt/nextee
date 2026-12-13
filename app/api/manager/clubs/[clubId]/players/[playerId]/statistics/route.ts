@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { readRelatedRows } from "@/lib/server/paginatedRead";
 import type { WorkspaceScorecardHole } from "@/components/golf/GolfRoundsWorkspace";
 import { calculateWeeklyTrainingObjective, type TrainingVolumeConfig } from "@/lib/trainingVolumeReference";
@@ -158,6 +159,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
         targets: (targets.data ?? []).filter((row: any) => row.organization_id === organizationId).map((row: any) => ({ ...row, handicap_min: row.handicap_min == null ? null : Number(row.handicap_min), handicap_max: row.handicap_max == null ? null : Number(row.handicap_max), minutes_offseason: Number(row.minutes_offseason ?? 0), minutes_inseason: Number(row.minutes_inseason ?? 0) })) };
     });
     const volumeObjective = { configs, handicapHistory, currentHandicap: typeof profile.data?.handicap === "number" ? profile.data.handicap : null };
+    const stages = await readGolfStages(db, [{ org: clubId, player: playerId, handicap: profile.data?.handicap }]);
     const current = metrics(range);
     const previous = compareRange ? metrics(compareRange) : null;
 
@@ -258,8 +260,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
       if (benchmarkMode === "ftem") {
         cohortIds = (cohortProfiles.data ?? []).filter((row: any) => {
           const hcp = row.handicap == null ? null : Number(row.handicap);
-          const match = (targets.data ?? []).find((target: any) => hcp != null && (target.handicap_min == null || hcp >= Number(target.handicap_min)) && (target.handicap_max == null || hcp <= Number(target.handicap_max)));
-          return match?.ftem_code === current.objective.ftemCode;
+          const reference = calculateWeeklyTrainingObjective(range, { configs, handicapHistory: [], currentHandicap: hcp });
+          return reference.ftemCode != null && reference.ftemCode === current.objective.ftemCode;
         }).map((row: any) => String(row.id));
       }
       if (cohortIds.length < 5) benchmark = { enabled: false, cohortSize: cohortIds.length, reason: `Comparaison indisponible : la cohorte contient ${cohortIds.length} junior${cohortIds.length > 1 ? "s" : ""}, contre 5 minimum.` };
@@ -295,7 +297,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
         attendance: current.periodAttendance,
         training: { minutes: current.totalMinutes, sessions: current.periodTraining.length, averageMinutes: current.periodTraining.length ? round1(current.totalMinutes / current.periodTraining.length) : null, weeklyAverageMinutes: current.regularity.totalWeeks ? round1(current.totalMinutes / current.regularity.totalWeeks) : null, objectiveMinutes: current.objective.minutes, objectiveRate, ftemCode: current.objective.ftemCode, ftemLabel: current.objective.ftemLabel, change: percentChange(current.totalMinutes, previous?.totalMinutes ?? null) },
         regularity: { ...current.regularity, change: current.regularity.rate != null && previous?.regularity.rate != null ? round1(current.regularity.rate - previous.regularity.rate) : null },
-        handicap: current.hcp,
+        handicap: { ...current.hcp, stage: stages.get(playerId)?.[clubId] },
         play: { rounds: current.periodRounds.length, competitions: current.competitionRounds.length, holes: documentedHoles.length, results: current.periodRounds.filter((row: any) => row.total_score != null).length },
         evaluations: { expected: evaluationsEvents.length, coachCompleted: coachRows.length, playerCompleted: playerRows.length, completionRate: evaluationsEvents.length ? round1((coachRows.length / evaluationsEvents.length) * 100) : null },
       },

@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireCaller } from "@/app/api/messages/_lib";
@@ -221,7 +222,10 @@ export async function GET(
     return NextResponse.json({
       meId: callerId,
       event,
-      player: playerRes.data,
+      player: {
+        ...playerRes.data,
+        golfStage: (await readGolfStages(supabaseAdmin, [{ org: clubId, player: playerId, handicap: playerRes.data.handicap }])).get(playerId)?.[clubId],
+      },
       eventStructureItems: eventStructureRes.data ?? [],
       playerPlannedStructureItems: playerStructureRes.data ?? [],
       playerFeedback: (playerFeedbackRes.data?.[0] as any) ?? null,

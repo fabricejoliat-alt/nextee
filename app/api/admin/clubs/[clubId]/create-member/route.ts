@@ -254,8 +254,11 @@ const clubId: string | undefined = params?.clubId;
     const avsNo = (body?.avs_no ?? "").trim();
     const sex = (body?.sex ?? "").trim();
     const handedness = (body?.handedness ?? "").trim();
-    const handicapValue = Number(body?.handicap);
-    const handicap = Number.isFinite(handicapValue) ? handicapValue : null;
+    const rawHandicap = String(body?.handicap ?? "").trim().replace(",", ".");
+    const handicap = rawHandicap === "" ? null : Number(rawHandicap);
+    if (handicap !== null && (!Number.isFinite(handicap) || handicap < -10 || handicap > 99.9)) {
+      return NextResponse.json({ error: "Handicap invalide." }, { status: 400 });
+    }
     const isPerformance = Boolean(body?.is_performance);
     const consentStatus = ["granted", "pending", "refused", "adult"].includes(String(body?.player_consent_status ?? ""))
       ? String(body.player_consent_status)

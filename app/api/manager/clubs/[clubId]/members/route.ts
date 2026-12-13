@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import { isValidPassword } from "@/lib/passwordPolicy";
 import { encodeMemberFieldValue, decodeMemberFieldValue, type MemberFieldValue } from "@/lib/memberFieldValues";
 import { requireManagerClub, isPlatformAccount } from "@/lib/server/managerAccess";
@@ -373,7 +374,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
       );
     }
 
-    const authUserById = await fetchAuthUsersByIds(supabaseAdmin, userIds);
+    const [authUserById, stages] = await Promise.all([
+      fetchAuthUsersByIds(supabaseAdmin, userIds),
+      readGolfStages(supabaseAdmin, members.filter((m: any) => m.role === "player" && profileById.has(String(m.user_id)))
+        .map((m: any) => ({ org: clubId, player: String(m.user_id), handicap: profileById.get(String(m.user_id))?.handicap }))),
+    ]);
 
     const hydratedMembers = members.map((m: any) => {
       const playerFieldValues = valuesByMemberId.get(String(m.id)) ?? {};
@@ -402,6 +407,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
         player_field_values: playerFieldValues,
         auth_email: authUserById.get(String(m.user_id))?.email ?? null,
         auth_last_sign_in_at: authUserById.get(String(m.user_id))?.last_sign_in_at ?? null,
+        golfStage: m.role === "player" ? stages.get(String(m.user_id))?.[clubId] : undefined,
         profiles: profileById.get(String(m.user_id)) ?? null,
       };
     });

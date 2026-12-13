@@ -1,3 +1,4 @@
+import { readGolfStages } from "@/lib/server/golfStages";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { coachRosterPlayerIds } from "@/lib/server/coachRoster";
 import { authorizedCoachPlayers } from "@/lib/coachAccess";
@@ -96,18 +97,22 @@ export async function loadCoachDirectory(db: SupabaseClient, actorId: string, vi
       categories: categories.filter((row) => row.group_id === group.id).map((row) => row.category),
     })) };
   }
-  const detailAccess = new Set((await Promise.all(clubIds.map(async (clubId) => {
+  const authorized = await Promise.all(clubIds.map(async (clubId) => {
     const ids = visibleMembers.filter((row) => row.club_id === clubId).map((row) => row.user_id);
-    return [...await authorizedCoachPlayers(db, actorId, clubId, ids)];
-  }))).flat());
+    return { clubId, players: await authorizedCoachPlayers(db, actorId, clubId, ids) };
+  }));
+  const detailAccess = new Set(authorized.flatMap(({ players }) => [...players]));
   const playerIds = [...new Set(visibleMembers.map((row) => row.user_id))];
   const profiles = playerIds.length ? await coachRows<Profile>((from, to) => db.from("profiles")
     .select("id,first_name,last_name,avatar_url,handicap,sex").in("id", playerIds).order("id").range(from, to)) : [];
+  const stages = await readGolfStages(db, profiles.flatMap(profile =>
+    authorized.filter(({ players }) => players.has(profile.id)).map(({ clubId }) =>
+      ({ org: clubId, player: profile.id, handicap: profile.handicap }))));
   return { clubs, groups: [], players: profiles.map((profile) => {
     const ids = [...new Set(visibleMembers.filter((row) => row.user_id === profile.id).map((row) => row.club_id))];
     return { id: profile.id, first_name: profile.first_name, last_name: profile.last_name,
       avatar_url: profile.avatar_url, handicap: detailAccess.has(profile.id) ? profile.handicap : null, sex: profile.sex,
-      can_access_details: detailAccess.has(profile.id),
+      golfStages: stages.get(profile.id), can_access_details: detailAccess.has(profile.id),
       club_ids: ids, club_names: ids.map((id) => clubNames.get(id) ?? "") };
   }) };
 }

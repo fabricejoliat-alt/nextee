@@ -1,4 +1,6 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
+import { loadStaffGolfStages } from "@/lib/loadStaffGolfStages";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -26,6 +28,7 @@ type ProfileRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  golfStages?: ClubStages;
   handicap: number | null;
 };
 
@@ -121,7 +124,7 @@ function categoryLabel(cat: string) {
 }
 
 export default function CoachEventPlayerDetailPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const params = useParams<{ id: string; eventId: string; playerId: string }>();
   const groupId = String(params?.id ?? "").trim();
   const eventId = String(params?.eventId ?? "").trim();
@@ -218,7 +221,9 @@ export default function CoachEventPlayerDetailPage() {
 
       if (pRes.error) throw new Error(pRes.error.message);
       if (!pRes.data) throw new Error("Joueur introuvable.");
-      setPlayer(pRes.data as ProfileRow);
+      const golfStages = pRes.data.handicap == null
+        ? await loadStaffGolfStages(playerId, [ev.club_id]).catch(() => undefined) : undefined;
+      setPlayer({ ...pRes.data, golfStages });
 
       // attendance status
       const aRes = await supabase
@@ -356,7 +361,7 @@ export default function CoachEventPlayerDetailPage() {
                   <div style={{ fontSize: 12, fontWeight: 950, color: "rgba(0,0,0,0.75)" }}>Joueur</div>
                   <div style={{ fontWeight: 950 }}>{nameOf(player.first_name, player.last_name)}</div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: "rgba(0,0,0,0.62)" }}>
-                    Handicap {typeof player.handicap === "number" ? player.handicap.toFixed(1) : "—"}
+                    {clubStageLabel(player.golfStages, "all", locale) || ("Handicap " + (player.handicap?.toFixed(1) ?? "—"))}
                   </div>
                 </div>
 

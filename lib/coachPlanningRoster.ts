@@ -1,7 +1,8 @@
+import { readGolfStages } from "./server/golfStages.ts";
 import { authorizedCoachPlayers } from "./coachAccess.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type PlanningMember = { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; handicap: number | null; role: string | null };
+export type PlanningMember = { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; golfStage?: import("./golfStage").GolfStage; handicap: number | null; role: string | null };
 async function allRows<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += 500) {
@@ -56,6 +57,13 @@ export async function loadCoachPlanningRoster(db: SupabaseClient, groupId: strin
       if (handicaps.error) throw new Error("roster_load_failed");
       for (const row of handicaps.data ?? []) { const profile = profiles.get(row.id); if (profile) profile.handicap = row.handicap; }
     }
+  }
+  const stages = await readGolfStages(db, [...authorizedPlayerIds].map(player => ({
+    org: group.club_id, player, handicap: profiles.get(player)?.handicap ?? null,
+  })));
+  for (const [player, byClub] of stages) {
+    const profile = profiles.get(player);
+    if (profile) profile.golfStage = byClub[group.club_id];
   }
   const roster: PlanningMember[] = visible.map((row) => ({ id: row.user_id, first_name: null, last_name: null,
     avatar_url: null, handicap: null, ...profiles.get(row.user_id), role: row.role }));

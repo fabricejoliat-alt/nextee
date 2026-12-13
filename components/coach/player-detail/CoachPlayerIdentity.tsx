@@ -9,6 +9,7 @@ type Props = {
   avatarUrl: string;
   name: string;
   initials: string;
+  stage?: string;
   handicap: number | null | undefined;
 };
 
@@ -25,7 +26,7 @@ export default function CoachPlayerIdentity(props: Props) {
       </div>
       <div className={styles.identityCopy}>
         <strong className={styles.identityName}>{props.name}</strong>
-        <div className={styles.identityHandicap}><span>{t("coach.directory.handicap")}</span><b>{handicap}</b></div>
+        <div className={styles.identityHandicap}>{!props.stage && <span>{t("coach.directory.handicap")}</span>}<b>{props.stage || handicap}</b></div>
       </div>
     </div>
   );

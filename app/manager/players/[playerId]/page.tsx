@@ -1,4 +1,6 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
+import { loadStaffGolfStages } from "@/lib/loadStaffGolfStages";
 import { useRetainedLoading } from "@/lib/useRetainedLoading";
 
 import { useEffect, useMemo, useState } from "react";
@@ -81,6 +83,7 @@ type ProfileLite = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  golfStages?: ClubStages;
   handicap: number | null;
   avatar_url: string | null;
 };
@@ -456,7 +459,10 @@ export default function GolfDashboardPage() {
         if (clubsRes.error) throw new Error(clubsRes.error.message);
         if (cancelled) return;
 
-        setPlayerProfile((profileRes.data ?? null) as ProfileLite | null);
+        const golfStages = profileRes.data && profileRes.data.handicap == null
+          ? await loadStaffGolfStages(playerId, sharedClubIds).catch(() => undefined) : undefined;
+        if (cancelled) return;
+        setPlayerProfile(profileRes.data ? { ...profileRes.data, golfStages } : null);
         setSharedClubNames(
           ((clubsRes.data ?? []) as Array<{ id: string; name: string | null }>)
             .map((c) => String(c.name ?? "").trim())
@@ -1590,7 +1596,7 @@ function presetToSelectValue(p: Preset): Preset {
                 {fullName(playerProfile)}
               </div>
               <div style={{ opacity: 0.72, fontWeight: 800, marginTop: 4 }}>
-                {t("manager.legacyPlayers.handicap")} {typeof playerProfile?.handicap === "number" ? playerProfile.handicap.toFixed(1) : "—"}
+                {clubStageLabel(playerProfile?.golfStages, "all", locale) || (t("manager.legacyPlayers.handicap") + " " + (playerProfile?.handicap?.toFixed(1) ?? "—"))}
               </div>
               <div className="truncate" style={{ opacity: 0.58, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
                 {sharedClubNames.length ? sharedClubNames.join(" • ") : `${t("manager.legacyPlayers.club")} —`}

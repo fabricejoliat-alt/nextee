@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -51,7 +51,20 @@ export default function PlayerPassport({
   canPractice: boolean;
 }) {
   const uid = useId();
-  const [open, setOpen] = useState<Skill[]>([]);
+  const [requested] = useState(() => {
+    if (typeof window === "undefined") return;
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("passport") !== p.org) return;
+    return skills.find(([id]) => id === query.get("skill"))?.[0];
+  });
+  const [open, setOpen] = useState<Skill[]>(requested ? [requested] : []);
+  useEffect(() => {
+    if (!requested) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(uid + "-" + requested)?.closest("article")?.scrollIntoView({ block: "center" })
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [requested, uid]);
   const [level, setLevel] = useState(activeLevel(p.marks, p.medal));
   const [practiced, setPracticed] = useState(p.practiced ?? []);
   const [answer, setAnswer] = useState<number | null>(null);

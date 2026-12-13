@@ -1,4 +1,5 @@
 "use client";
+import { stageLabel, type GolfStage } from "@/lib/golfStage";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CoachListSkeleton from "@/components/coach/CoachListSkeleton";
@@ -28,7 +29,7 @@ type ProfileLite = {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  handicap?: number | null;
+  golfStage?: GolfStage; handicap?: number | null;
   avatar_url?: string | null;
 };
 
@@ -1022,7 +1023,7 @@ export default function CoachGroupPlanningPage() {
                           <div style={{ minWidth: 0 }}>
                             <div className={formStyles.personName}>{fullName(p)}</div>
                             <div style={{ opacity: 0.7, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
-                              {t("coach.directory.handicap")} {typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p.handicap) : "—"}
+                              {stageLabel(p?.golfStage, locale) || (t("coach.directory.handicap") + " " + (typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p.handicap) : "—"))}
                             </div>
                           </div>
                         </div>
@@ -1061,7 +1062,7 @@ export default function CoachGroupPlanningPage() {
                           <div style={{ minWidth: 0 }}>
                             <div className={formStyles.personName}>{fullName(p)}</div>
                             <div style={{ opacity: 0.7, fontWeight: 800, marginTop: 4, fontSize: 12 }}>
-                              {t("coach.directory.handicap")} {typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p.handicap) : "—"}
+                              {stageLabel(p?.golfStage, locale) || (t("coach.directory.handicap") + " " + (typeof p.handicap === "number" ? new Intl.NumberFormat(coachDateLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p.handicap) : "—"))}
                             </div>
                           </div>
                         </div>

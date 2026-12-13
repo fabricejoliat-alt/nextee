@@ -1,4 +1,6 @@
 "use client";
+import { clubStageLabel, type ClubStages } from "@/lib/golfStage";
+import { objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 import ProfileLegalDocuments from "@/components/legal/ProfileLegalDocuments";
@@ -185,35 +187,6 @@ function parseMonthArray(values: unknown): number[] {
   return Array.from(uniq);
 }
 
-function pickTrainingVolumeTarget(
-  handicap: number | null | undefined,
-  rows: TrainingVolumeTargetRow[]
-): TrainingVolumeTargetRow | null {
-  if (!rows.length) return null;
-  if (typeof handicap !== "number" || !Number.isFinite(handicap)) return rows[0] ?? null;
-
-  const matched = rows.find((row) => {
-    if (typeof row.handicap_min !== "number" || typeof row.handicap_max !== "number") return false;
-    const lo = Math.min(row.handicap_min, row.handicap_max);
-    const hi = Math.max(row.handicap_min, row.handicap_max);
-    return handicap >= lo && handicap <= hi;
-  });
-
-  return matched ?? rows[0] ?? null;
-}
-
-function objectiveForMonth(
-  target: TrainingVolumeTargetRow | null,
-  seasonMonths: number[],
-  offseasonMonths: number[],
-  month: number
-) {
-  if (!target) return 0;
-  const inSeason =
-    seasonMonths.includes(month) || (!offseasonMonths.includes(month) && seasonMonths.length > 0);
-  return inSeason ? target.minutes_inseason : target.minutes_offseason;
-}
-
 /** Categorys juniors (SwissGolf-style):
  *  - enfants nés en 2016 et + : U10
  *  - 2014 et + : U12
@@ -279,6 +252,7 @@ export default function PlayerProfilePage() {
   const [handedness, setHandedness] = useState<"right" | "left" | "">("");
 
   // ✅ Handicap
+  const [golfStages, setGolfStages] = useState<ClubStages>();
   const [handicap, setHandicap] = useState<string>("");
   const [canEditHandicap,setCanEditHandicap]=useState(false);
   const [handicapHistory, setHandicapHistory] = useState<HandicapHistoryEntry[]>([]);
@@ -354,6 +328,7 @@ export default function PlayerProfilePage() {
       if (!res.ok) throw new Error(String(json?.error ?? "Impossible de charger l'historique du handicap."));
       const entries = Array.isArray(json?.entries) ? (json.entries as HandicapHistoryEntry[]) : [];
       setHandicapHistory(entries);
+      setGolfStages(json.golfStages);
       setCanEditHandicap(json.can_edit===true);
       setHandicap(json.current_handicap==null?"":String(json.current_handicap));
     } catch (e: unknown) {
@@ -891,6 +866,7 @@ export default function PlayerProfilePage() {
   }
 
   const handicapNumber = parseHandicap();
+  const stage = handicapNumber == null ? clubStageLabel(golfStages, "all", locale) : "";
   const handicapLevelLabel = useMemo(() => {
     return (value: number) => pickTrainingVolumeTarget(value, trainingVolumeRows)?.level_label ?? "—";
   }, [trainingVolumeRows]);
@@ -1012,7 +988,7 @@ export default function PlayerProfilePage() {
               </div>
             )}
             <div className={styles.identityMeta}>
-              {viewerRole === "player" ? <span>Handicap {typeof handicapNumber === "number" ? handicapNumber.toFixed(1) : "—"}</span> : <span><UserRound size={14} />Parent</span>}
+              {viewerRole === "player" ? <span>{stage || ("Handicap " + (handicapNumber?.toFixed(1) ?? "—"))}</span> : <span><UserRound size={14} />Parent</span>}
               <span>{heroClubLine}</span>
             </div>
           </div>
@@ -1084,8 +1060,8 @@ export default function PlayerProfilePage() {
                   <SectionCard title="Historique du handicap" icon={<Gauge size={17} />} wide>
                     <div className={styles.handicapSection}>
                       <StaticField
-                        label="Handicap actuel"
-                        value={typeof handicapNumber === "number" ? handicapNumber.toFixed(1) : ""}
+                        label={stage ? "Statut golf" : "Handicap actuel"}
+                        value={stage || handicapNumber?.toFixed(1) || ""}
                       />
 
                       {canEditHandicap ? <>
