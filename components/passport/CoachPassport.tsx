@@ -1,5 +1,6 @@
 "use client";
 import GolfStage from "./GolfStage";
+import buttons from "@/components/admin/organizations/OrganizationSettingsAdmin.module.css";
 import { useState } from "react";
 import {
   levels,
@@ -8,19 +9,21 @@ import {
   playingTest,
   type Hole,
   scoreRange,
-  activeLevel,
+  workshopLevel,
+  golfStage,
   type Passport,
   type Skill,
-  type Level,
 } from "@/lib/juniorPassport";
 import PlayerPassport, { passportPost } from "./PlayerPassport";
 import styles from "./Passport.module.css";
 
 export default function CoachPassport({
   items,
+  managerView = false,
   reload,
 }: {
   items: Passport[];
+  managerView?: boolean;
   reload: () => void;
 }) {
   const [club, setClub] = useState(items[0]?.org ?? "");
@@ -30,12 +33,6 @@ export default function CoachPassport({
       : (new URLSearchParams(window.location.search).get("player_id") ?? ""),
   );
   const [skill, setSkill] = useState<Skill>("putting");
-  const [level, setLevel] = useState<Level>(
-    activeLevel(
-      items.find((p) => p.player === player)?.marks ?? [],
-      items.find((p) => p.player === player)?.medal,
-    ),
-  );
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [cards, setCards] = useState<Record<string, Hole[]>>({});
   const [busy, setBusy] = useState(false);
@@ -43,23 +40,28 @@ export default function CoachPassport({
   const clubs = Array.from(new Map(items.map((p) => [p.org, p.club])));
   const group = items.filter((p) => p.org === club);
   const person = group.find((p) => p.player === player);
-  const learners = (person ? [person] : group).filter(
-    (p) => p.status === "learning",
-  );
-  function stage(p: Passport) {
-    return person ? level : activeLevel(p.marks, p.medal);
+  const learners = (person ? [person] : group).flatMap((p) => {
+    const level = workshopLevel(p);
+    return level ? [{ p, level }] : [];
+  });
+  const level = person ? workshopLevel(person) : null;
+  const status = person && golfStage(person);
+  function clearDraft() {
+    setCards({});
+    setDraft({});
+    setMessage("");
   }
-  async function save(action: string, confirmAP = false) {
+  async function save(action: "mark" | "credit", confirmAP = false) {
     setBusy(true);
     setMessage("");
     try {
       const rows =
         action === "mark"
           ? learners
-              .filter((p) => draft[p.player])
-              .map((p) => ({
+              .filter(({ p }) => draft[p.player])
+              .map(({ p, level }) => ({
                 player: p.player,
-                level: stage(p),
+                level,
                 score: Number(draft[p.player]),
                 passed: draft[p.player] === "yes",
                 holes: cards[p.player],
@@ -85,46 +87,72 @@ export default function CoachPassport({
   }
   return (
     <section className={styles.panel}>
-      <h2>Passeports juniors</h2>
-      <label>
-        Club
-        <select
-          value={club}
-          onChange={(e) => {
-            setClub(e.target.value);
-            setPlayer("");
-            setDraft({});
-            setCards({});
-          }}
-        >
-          {clubs.map(([id, name]) => (
-            <option value={id} key={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Junior
-        <select
-          value={player}
-          onChange={(e) => {
-            setPlayer(e.target.value);
-            setDraft({});
-            setCards({});
-            const p = group.find((x) => x.player === e.target.value);
-            if (p) setLevel(activeLevel(p.marks, p.medal));
-          }}
-        >
-          <option value="">Atelier collectif</option>
-          {group.map((p) => (
-            <option value={p.player} key={p.player}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {person && (
+      <h2>{managerView ? "Suivi des ateliers" : "Passeports juniors"}</h2>
+      <div className={styles.fields}>
+        <label>
+          Club
+          <select
+            value={club}
+            onChange={(e) => {
+              setClub(e.target.value);
+              setPlayer("");
+              clearDraft();
+            }}
+          >
+            {clubs.map(([id, name]) => (
+              <option value={id} key={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Junior
+          <select
+            value={player}
+            onChange={(e) => {
+              setPlayer(e.target.value);
+              clearDraft();
+            }}
+          >
+            <option value="">Atelier collectif</option>
+            {group.map((p) => (
+              <option value={p.player} key={p.player}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {person && !managerView && (
+        <div className={styles.context}>
+          <strong>
+            {status === "ap"
+              ? "AP confirmée"
+              : status === "learning"
+                ? "En formation"
+                : "Médaille " + status + " obtenue"}
+          </strong>
+          {level && (
+            <span>
+              Objectif {level} ·{" "}
+              {person.marks.filter((m) => m.level === level && m.passed).length}{" "}
+              / {skills.length} ateliers validés
+            </span>
+          )}
+          {person.status === "unknown" && (
+            <span>
+              Le manager doit ouvrir le passeport pour démarrer les ateliers.
+            </span>
+          )}
+          {person.status === "learning" && !level && (
+            <span>
+              Les trois médailles sont acquises. Le manager peut confirmer l’AP.
+            </span>
+          )}
+        </div>
+      )}
+      {person && managerView && person.manager && (
         <GolfStage
           key={
             person.player +
@@ -133,38 +161,11 @@ export default function CoachPassport({
             person.marks.filter((m) => m.passed).length
           }
           p={person}
-          manager={false}
           reload={reload}
         />
       )}
-      {person?.manager && person.status !== "ap" && (
-        <details>
-          <summary>Autorisation de parcours</summary>
-          <p>Confirme que ce junior a obtenu son AP auprès du club.</p>
-          <button className="btn" disabled={busy} onClick={() => save("ap")}>
-            Confirmer l’AP acquise
-          </button>
-        </details>
-      )}
       {learners.length > 0 && (
         <>
-          {person && (
-            <label>
-              Niveau
-              <select
-                value={level}
-                onChange={(e) => {
-                  setLevel(e.target.value as Level);
-                  setDraft({});
-                  setCards({});
-                }}
-              >
-                {levels.map((l) => (
-                  <option key={l}>{l}</option>
-                ))}
-              </select>
-            </label>
-          )}
           <label>
             Atelier
             <select
@@ -172,8 +173,7 @@ export default function CoachPassport({
               value={skill}
               onChange={(e) => {
                 setSkill(e.target.value as Skill);
-                setDraft({});
-                setCards({});
+                clearDraft();
               }}
             >
               {skills.map(([id, name]) => (
@@ -183,9 +183,8 @@ export default function CoachPassport({
               ))}
             </select>
           </label>
-          {learners.map((p) => {
-            const l = stage(p),
-              range = scoreRange(l, skill),
+          {learners.map(({ p, level: l }) => {
+            const range = scoreRange(l, skill),
               mark = p.marks.find((m) => m.level === l && m.skill === skill);
             const holes =
               cards[p.player] ??
@@ -195,7 +194,7 @@ export default function CoachPassport({
                 strokes: 0,
               }));
             return (
-              <div key={p.player}>
+              <div key={p.player} className={styles.learner}>
                 <label className={styles.row}>
                   <span>
                     {p.name} · {l}
@@ -270,20 +269,22 @@ export default function CoachPassport({
             );
           })}
           <button
-            className="btn btn-primary"
+            className={buttons.primaryButton}
             disabled={busy || !Object.values(draft).some(Boolean)}
             onClick={() => save("mark")}
           >
             Enregistrer les résultats
           </button>
-          {person?.manager &&
+          {managerView &&
+            person?.manager &&
             level === "Or" &&
             person.marks.filter(
               (m) => m.passed && !(m.level === "Or" && m.skill === skill),
-            ).length === 32 && (
+            ).length ===
+              levels.length * skills.length - 1 && (
               <button
                 disabled={busy || !draft[player]}
-                className="btn"
+                className={buttons.secondaryButton}
                 onClick={() => save("mark", true)}
               >
                 Valider le dernier défi et confirmer l’AP
@@ -291,37 +292,28 @@ export default function CoachPassport({
             )}
           {person && (
             <details>
-              <summary>Reprendre le carnet papier</summary>
+              <summary>Valider un atelier du carnet papier</summary>
               <button
-                className="btn"
+                className={buttons.secondaryButton}
                 disabled={busy}
                 onClick={() => save("credit")}
               >
-                Reprendre la signature ·{" "}
-                {skills.find(([id]) => id === skill)?.[1]} {level}
-              </button>
-              <p>
-                Reconnaître le badge {level} et les niveaux précédents pour{" "}
-                {person.name}.
-              </p>
-              <button
-                className="btn"
-                disabled={busy}
-                onClick={() => save("import")}
-              >
-                Enregistrer le badge {level}
+                Valider · {skills.find(([id]) => id === skill)?.[1]} {level}
               </button>
             </details>
           )}
         </>
       )}
       {!person && !learners.length && (
-        <p>Sélectionne un junior pour ouvrir son passeport.</p>
+        <p>
+          Aucun atelier en attente. Sélectionne un junior pour consulter son
+          passeport.
+        </p>
       )}
       {message && <p role="status">{message}</p>}
       {person && (
         <PlayerPassport
-          key={person.player + person.status}
+          key={person.player + person.status + level}
           p={person}
           canPractice={false}
         />

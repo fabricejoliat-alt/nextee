@@ -1,4 +1,5 @@
 "use client";
+import buttons from "@/components/admin/organizations/OrganizationSettingsAdmin.module.css";
 import { useState } from "react";
 import { golfStage, levels, type Passport } from "@/lib/juniorPassport";
 import { passportPost } from "./PlayerPassport";
@@ -6,11 +7,9 @@ import styles from "./Passport.module.css";
 
 export default function GolfStage({
   p,
-  manager,
   reload,
 }: {
   p: Passport;
-  manager: boolean;
   reload: () => void;
 }) {
   const current = golfStage(p);
@@ -30,10 +29,8 @@ export default function GolfStage({
     setError("");
     try {
       await passportPost(
-        manager
-          ? `/api/manager/clubs/${p.org}/players/${p.player}/handicap-history`
-          : "/api/coach/passport",
-        { action: "stage", org: p.org, stage, rows: [{ player: p.player }] },
+        `/api/manager/clubs/${p.org}/players/${p.player}/handicap-history`,
+        { action: "stage", stage },
       );
       reload();
     } catch (e) {
@@ -48,14 +45,14 @@ export default function GolfStage({
         Statut golf
         <select
           value={stage}
-          disabled={busy || (!manager && current === "ap")}
+          disabled={busy}
           onChange={(e) => setStage(e.target.value)}
         >
           <option value="learning">En formation</option>
           {levels.map((l) => (
             <option key={l}>{l}</option>
           ))}
-          {(manager || current === "ap") && <option value="ap">AP</option>}
+          <option value="ap">AP</option>
         </select>
       </label>
       {current !== "ap" && (
@@ -66,7 +63,7 @@ export default function GolfStage({
       )}
       {(current !== stage || p.status === "unknown") && (
         <button
-          className="btn btn-primary"
+          className={buttons.primaryButton}
           type="button"
           disabled={busy}
           onClick={submit}

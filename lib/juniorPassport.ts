@@ -207,3 +207,116 @@ export function golfStage(p: Passport) {
     "learning"
   );
 }
+
+// Only a manager may recognise a previously awarded medal. Coaches work on
+// the next unfinished level, including when a group spans several levels.
+export function workshopLevel(p: Passport): Level | null {
+  if (p.status !== "learning") return null;
+  return levels.find((level) => !earned(p.marks, level, p.medal)) ?? null;
+}
+
+export function exerciseCard(level: Level, skill: Skill) {
+  const index = levels.indexOf(level);
+  const target = scoreRange(level, skill)?.target;
+  switch (skill) {
+    case "putting":
+      return {
+        caption: `9 trous · ${target} coups max`,
+        description: "Trois putts de départ à 3 m, à 6 m et à 9 m",
+      };
+    case "chip":
+      return {
+        caption: `${target} sur 6 dans la zone`,
+        description: [
+          "Entre les baguettes à 8–10 m",
+          "Cercle de 2 m de rayon à 8–10 m",
+          "Cercle de 2 m de rayon à 12–15 m",
+        ][index],
+      };
+    case "pitch":
+      return {
+        caption: `${target} sur 6 ${index ? "dans la cible" : "au-dessus"}`,
+        description: [
+          "Franchir un obstacle de 1 m",
+          "Cible de 3 m de rayon à 8–10 m",
+          "Cible de 3 m de rayon à 15–18 m",
+        ][index],
+      };
+    case "bunker":
+      return {
+        caption: `${target} balles sur 6`,
+        description: [
+          "Sortir du sable",
+          "Atterrir sur le green",
+          "Rester sur le green",
+        ][index],
+      };
+    case "long":
+      return {
+        caption: `${target} sur 6 · ${[30, 40, 50][index]} m min`,
+        description: [
+          "Bois ou fer long sur tee",
+          "Fer moyen sans tee",
+          "Couloir de 20 m sans tee",
+        ][index],
+      };
+    case "rules":
+      return {
+        caption: [
+          "Sécurité et étiquette",
+          "Zones et marquage",
+          "Situations de jeu",
+        ][index],
+        description: [
+          "Alerter et prendre soin du terrain",
+          "Reconnaître les zones et identifier sa balle",
+          "Gérer les obstacles et le rythme de jeu",
+        ][index],
+      };
+    case "course":
+      return {
+        caption: `${(index + 1) * 3} trous · Stroke play`,
+        description: "Double bogey ou mieux en moyenne",
+      };
+    case "balance":
+      return {
+        caption: "30 s par pied",
+        description: [
+          "Sur un pied, puis sur l’autre",
+          "En équilibre sur un coussin",
+          "Deux positions sur un coussin",
+        ][index],
+      };
+    case "rope":
+      return {
+        caption: ["20 sauts de suite", "60 tours en 1 min", "5 min sans pause"][
+          index
+        ],
+        description: [
+          "Garder le rythme sans s’arrêter",
+          "Enchaîner un tour par seconde",
+          "Changer de saut chaque minute",
+        ][index],
+      };
+    case "throw":
+      return {
+        caption: index === 2 ? "3 façons · 5 lancers" : "5 lancers par main",
+        description: [
+          "Par-dessus la tête à 7 m",
+          "Main forte à 15 m, autre main à 10 m",
+          "Varier les lancers avec un ballon multisport",
+        ][index],
+      };
+    case "core":
+      return {
+        caption: ["5 fois de chaque côté", "2 × 30 s", "3 × 20 répétitions"][
+          index
+        ],
+        description: [
+          "Rouler sans poser les bras ni les jambes",
+          "Enchaîner sur le dos puis sur le ventre",
+          "Renforcer le dos, le ventre et les côtés",
+        ][index],
+      };
+  }
+}

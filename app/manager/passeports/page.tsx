@@ -1,4 +1,5 @@
 "use client";
+import styles from "@/components/admin/AdminHomeStats.module.css";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -31,12 +32,23 @@ export default function ManagerPassports() {
     return () => controller.abort();
   }, [revision]);
   return (
-    <main className="app-shell marketplace-page">
-      <Link href="/manager/players">← Juniors</Link>
+    <main className={styles.page}>
+      <nav data-ui="breadcrumb" aria-label="Fil d’Ariane">
+        <Link href="/manager/players">Juniors</Link> / Passeports juniors
+      </nav>
+      <header className={styles.topline}>
+        <h1>Passeports juniors</h1>
+      </header>
       {items.length ? (
-        <CoachPassport items={items} reload={() => setRevision((v) => v + 1)} />
+        <CoachPassport
+          managerView
+          items={items}
+          reload={() => setRevision((v) => v + 1)}
+        />
       ) : (
-        <p role="status">{status}</p>
+        <p className={styles.lead} role="status">
+          {status}
+        </p>
       )}
     </main>
   );

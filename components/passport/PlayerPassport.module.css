@@ -1,0 +1,130 @@
+.passport {
+  margin-block: 0 18px;
+  color: #35483b;
+  font:
+    500 12px/1.45 var(--font-inter),
+    sans-serif;
+}
+.passport header h2 {
+  margin: 4px 0 0;
+  color: #35483b;
+  font:
+    750 20px/1.2 var(--font-inter-tight),
+    var(--font-inter),
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.passport p {
+  margin: 0;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.levels button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid #e1e8df;
+  background: linear-gradient(125deg, #fff, #f6f8f4);
+  font:
+    750 16px/1.2 var(--font-inter-tight),
+    var(--font-inter),
+    sans-serif;
+  color: #35483b;
+  cursor: pointer;
+}
+.levels button > svg {
+  width: clamp(52px, 6vw, 72px);
+  height: auto;
+  filter: drop-shadow(0 3px 2px #283c271f);
+}
+.levels button span,
+.progressLabel span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.levels button:hover {
+  border-color: #859d7a;
+}
+.levels button[aria-pressed="true"] {
+  background: linear-gradient(125deg, #415b4a, #293e31);
+  border-color: #35483b;
+  color: #fff;
+}
+.levels button:focus-visible {
+  outline: 3px solid #899d7d;
+  outline-offset: 2px;
+}
+.progressLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-weight: 750;
+}
+.progressLabel span {
+  color: #68756c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.caption {
+  position: absolute;
+  right: 3.5%;
+  bottom: 5%;
+  border-radius: 999px;
+  border: 1px solid #c7cc81;
+  padding: 0.42em 0.85em;
+  font:
+    700 clamp(10px, 0.85vw, 13px) / 1.15 var(--font-inter),
+    sans-serif;
+  letter-spacing: -0.015em;
+  color: white;
+  background: #041f0bef;
+}
+.passport fieldset {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #dce5db;
+  border-radius: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+}
+.passport legend {
+  font-weight: 700;
+}
+.actions {
+  display: grid;
+  gap: 6px;
+}
+.passport .actions button {
+  white-space: normal;
+  height: auto;
+  text-align: left;
+  justify-content: flex-start;
+}
+.error {
+  border-radius: 10px;
+  color: #a83e36;
+  background: #fff5f4;
+  padding: 12px;
+}
+@media (max-width: 720px) {
+  .levels {
+    gap: 6px;
+  }
+  .levels button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .passport header h2 {
+    font-size: 17px;
+  }
+}

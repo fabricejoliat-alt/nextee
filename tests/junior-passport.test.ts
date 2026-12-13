@@ -10,6 +10,8 @@ import {
   playingTest,
   earned,
   activeLevel,
+  workshopLevel,
+  exerciseCard,
   photo,
   type Mark,
 } from "../lib/juniorPassport.ts";
@@ -18,6 +20,7 @@ test("Every Swiss Golf 2025 activity has a level-specific illustrated card", () 
   for (const level of levels)
     for (const [skill] of skills) {
       assert.ok(instruction(level, skill).length > 20);
+      assert.ok(exerciseCard(level, skill).caption.length > 5);
       const path = photo(level, skill);
       assert.ok(existsSync("public" + path), path);
       images.add(path);
@@ -42,6 +45,19 @@ test("A badge requires all eleven tests at this and previous levels", () => {
   assert.equal(earned(marks, "Or"), true);
   assert.equal(activeLevel(marks.slice(0, 11)), "Argent");
   assert.equal(earned(marks.slice(1), "Or"), false);
+  const p = {
+    org: "club",
+    club: "Genève",
+    player: "junior",
+    name: "Junior",
+    status: "learning" as const,
+    marks,
+  };
+  assert.equal(workshopLevel({ ...p, marks: marks.slice(0, 10) }), "Bronze");
+  assert.equal(workshopLevel({ ...p, marks: marks.slice(0, 11) }), "Argent");
+  assert.equal(workshopLevel({ ...p, marks: [], medal: "Argent" }), "Or");
+  assert.equal(workshopLevel({ ...p, marks: [], status: "ap" }), null);
+  assert.equal(workshopLevel(p), null);
 });
 test("Course card measures strokes against actual pars, including a variable Gold course", () => {
   const card = [
@@ -172,6 +188,7 @@ test("Only managers can suspend an index, confirm AP and enter a first handicap"
     for (const name of [
       "20261226_junior_passport",
       "20261227_player_golf_status",
+      "20261228_junior_workshop_progression",
     ])
       await db.exec(
         readFileSync("supabase/migrations/" + name + ".sql", "utf8"),
@@ -205,7 +222,21 @@ test("Only managers can suspend an index, confirm AP and enter a first handicap"
     await assert.rejects(stage(coach, "Or"), /locked/);
     await stage(manager, "learning");
     assert.equal(await current(), -100);
-    for (const l of levels) await stage(coach, l);
+    for (const l of [...levels, "learning"])
+      await assert.rejects(stage(coach, l), /locked/);
+    const validate = (l: string, skill: string) =>
+      db.query(
+        "insert into junior_passport_marks(organization_id,player_id,coach_id,level,skill,passed,credited_by) values($1,$2,$3,$4,$5,true,'Coach') on conflict(organization_id,player_id,level,skill) do update set passed=true",
+        [club, player, coach, l, skill],
+      );
+    for (const [skill] of skills.slice(0, 10)) await validate("Bronze", skill);
+    await assert.rejects(validate("Argent", "putting"), /verrouillé/);
+    await validate("Bronze", "core");
+    await assert.rejects(validate("Bronze", "core"), /verrouillé/);
+    await validate("Argent", "putting");
+    await assert.rejects(validate("Or", "putting"), /verrouillé/);
+    await stage(manager, "Argent");
+    await validate("Or", "putting");
     await assert.rejects(stage(coach, "ap"), /locked/);
     await assert.rejects(save(player, "create", 22), /locked/);
     await stage(manager, "ap");
@@ -226,4 +257,81 @@ test("Only managers can suspend an index, confirm AP and enter a first handicap"
   } finally {
     await db.close();
   }
+});
+
+test("Coach API refuses manual promotion, bulk imports, skips and AP even from old clients", async () => {
+  const { managerDatabase, managerRequest, loadManagerModule } = await import(
+    "./helpers/managerRouteHarness.ts"
+  );
+  const org = "10000000-0000-4000-8000-000000000001";
+  const player = "10000000-0000-4000-8000-000000000002";
+  const harness = managerDatabase(
+    {
+      organizations: [
+        { id: org, name: "Club", country_code: "CH", org_type: "club" },
+      ],
+      profiles: [
+        { id: "coach", first_name: "Coach" },
+        { id: player, handicap: null },
+      ],
+      junior_passports: [
+        { organization_id: org, player_id: player, status: "learning" },
+      ],
+      junior_passport_marks: [],
+    },
+    { rpcResult: true },
+  );
+  const route = loadManagerModule<{
+    POST: (request: Request) => Promise<Response>;
+  }>("app/api/coach/passport/route.ts", {
+    "@/app/api/messages/_lib": {
+      requireCaller: async () => ({
+        supabaseAdmin: harness.db,
+        callerId: "coach",
+      }),
+    },
+    "@/app/api/player/access": { bearerTokenFromRequest: () => "test" },
+    "@/app/api/coach/players/_access": {
+      resolveCoachPlayerAccess: async () => ({
+        sensitiveClubIds: [org],
+        isManagerForSharedClub: false,
+      }),
+    },
+  });
+  const submit = (
+    action: string,
+    level: string,
+    extra: Record<string, unknown> = {},
+  ) =>
+    route.POST(
+      managerRequest("POST", {
+        org,
+        action,
+        level,
+        stage: level,
+        skill: "bunker",
+        rows: [{ player, score: 3 }],
+        ...extra,
+      }),
+    );
+  for (const action of ["stage", "start", "ap", "import"])
+    assert.equal((await submit(action, "Argent")).status, 403);
+  for (const action of ["credit", "mark"])
+    assert.equal((await submit(action, "Argent")).status, 409);
+  assert.equal(
+    (
+      await submit("mark", "Bronze", {
+        rows: [{ player, level: "Or", score: 6 }],
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (await submit("mark", "Bronze", { confirmAP: true })).status,
+    403,
+  );
+  assert.equal(harness.writes.length, 0);
+  assert.equal((await submit("mark", "Bronze")).status, 200);
+  assert.equal(harness.writes[0].values[0].passed, true);
+  assert.equal(harness.writes[0].values[0].level, "Bronze");
 });

@@ -1,4 +1,5 @@
 "use client";
+import buttons from "@/components/admin/organizations/OrganizationSettingsAdmin.module.css";
 import { useState } from "react";
 import { passportPost } from "@/components/passport/PlayerPassport";
 import styles from "@/components/passport/Passport.module.css";
@@ -74,71 +75,75 @@ export default function HandicapEditor({
           précédentes.
         </p>
       )}
-      {!!entries.length && (
-        <label>
-          Entrée
-          <select
-            disabled={busy}
-            value={id}
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="">
-              {training ? "Choisir une date" : "Nouvelle entrée"}
-            </option>
-            {entries.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.effective_date} · {e.value.toFixed(1)}
+      <div className={styles.fields}>
+        {!!entries.length && (
+          <label>
+            Entrée
+            <select
+              disabled={busy}
+              value={id}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">
+                {training ? "Choisir une date" : "Nouvelle entrée"}
               </option>
-            ))}
-          </select>
-        </label>
-      )}
+              {entries.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.effective_date} · {e.value.toFixed(1).replace(".", ",")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(!training || id) && (
+          <>
+            <label>
+              Date d’effet
+              <input
+                type="date"
+                required
+                max={today}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            <label>
+              Handicap
+              <input
+                required
+                inputMode="decimal"
+                placeholder="Ex. 43,4"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </label>
+            <label>
+              Note facultative
+              <input
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+          </>
+        )}
+      </div>
       {(!training || id) && (
-        <>
-          <label>
-            Date d’effet
-            <input
-              type="date"
-              required
-              max={today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <label>
-            Handicap
-            <input
-              required
-              inputMode="decimal"
-              placeholder="Ex. 43,4"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
-          <label>
-            Note facultative
-            <input
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          <div className={styles.actions}>
-            <button disabled={busy} className="btn btn-primary">
-              {id ? "Enregistrer la modification" : "Ajouter une entrée"}
+        <div className={styles.actions}>
+          <button disabled={busy} className={buttons.primaryButton}>
+            {id ? "Enregistrer la modification" : "Ajouter une entrée"}
+          </button>
+          {id && (
+            <button
+              type="button"
+              disabled={busy}
+              className={buttons.dangerButton}
+              onClick={() => save("delete")}
+            >
+              Supprimer
             </button>
-            {id && (
-              <button
-                type="button"
-                disabled={busy}
-                className="btn btn-danger"
-                onClick={() => save("delete")}
-              >
-                Supprimer
-              </button>
-            )}
-          </div>
-        </>
+          )}
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
     </form>
