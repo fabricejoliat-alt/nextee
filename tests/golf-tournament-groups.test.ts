@@ -11,11 +11,11 @@ const newRoundPage = readFileSync(
   "utf8",
 );
 const editRoundPage = readFileSync(
-  new URL("../app/player/golf/rounds/[roundId]/edit/page.tsx", import.meta.url),
+  new URL("../app/player/golf/rounds/[roundId]/edit/EditRoundClient.tsx", import.meta.url),
   "utf8",
 );
 const scorecardPage = readFileSync(
-  new URL("../app/player/golf/rounds/[roundId]/scorecard/page.tsx", import.meta.url),
+  new URL("../app/player/golf/rounds/[roundId]/scorecard/ScorecardClient.tsx", import.meta.url),
   "utf8",
 );
 const transactionErrors = readFileSync(

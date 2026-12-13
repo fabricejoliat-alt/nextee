@@ -105,7 +105,7 @@ test("golf hole, grid and round-format saves are transactional and ownership che
 
 test("the golf editor protects navigation and restores same-tab drafts", () => {
   const source = readFileSync(
-    new URL("../app/player/golf/rounds/[roundId]/edit/page.tsx", import.meta.url),
+    new URL("../app/player/golf/rounds/[roundId]/edit/EditRoundClient.tsx", import.meta.url),
     "utf8",
   );
   assert.match(source, /sessionStorage\.setItem/);
