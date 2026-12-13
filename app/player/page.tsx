@@ -22,6 +22,7 @@ import { readClientPageCache, writeClientPageCache } from "@/lib/clientPageCache
 import { calculateWeeklyTrainingObjective, objectiveForMonth, pickTrainingVolumeTarget } from "@/lib/trainingVolumeReference";
 import type { PlayerHomeSummary } from "@/lib/playerHomeSummary";
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ClipboardCheck, Newspaper, ShieldCheck, Target, type LucideIcon } from "lucide-react";
+import { activeLevel, skills, photo } from "@/lib/juniorPassport";
 import type { ValidationDashboardPayload } from "@/lib/validations";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { pickLocaleText } from "@/lib/i18n/pickLocaleText";
@@ -1145,7 +1146,11 @@ export default function PlayerHomePage() {
             <div className={styles.learningGrid}>
               <section className={`${playerUiStyles.panel} ${styles.homeValidationCard}`}>
                 <div className={`${playerUiStyles.panelHeader} ${styles.learningCardHeader}`}><div><h2>{pickLocaleText(locale, "Mes prochaines validations", "My next validations")}</h2><p>{pickLocaleText(locale, "Les prochains objectifs de chaque section.", "The next goal in each section.")}</p></div><Link className={playerUiStyles.textLink} href="/player/validations" aria-label={pickLocaleText(locale, "Toutes mes validations", "All my validations")}><ArrowRight size={16} /></Link></div>
-                {validationsLoading ? <div className={`${playerUiStyles.skeleton} ${styles.homeValidationLoading}`}><span /><span /><span /><span /></div> : validationHighlights.length ? (
+                {validationsLoading ? <div className={`${playerUiStyles.skeleton} ${styles.homeValidationLoading}`}><span /><span /><span /><span /></div> : validationDashboard?.passports?.some(p=>p.status!=="ap") ? validationDashboard.passports.filter(p=>p.status!=="ap").map(p=>{
+                  const level=activeLevel(p.marks,p.medal);
+                  const next=skills.find(([id])=>!p.marks.some(m=>m.level===level&&m.skill===id&&m.passed));
+                  return <Link className={styles.validationHomeItem} href="/player/validations" key={p.org}>{next&&<span className={styles.validationThumbnail}><img alt="" src={photo(level,next[0])}/></span>}<span className={styles.validationHomeContent}><strong>Mon chemin vers l’AP · {level}</strong><small>{next?next[1]:"Badge Or obtenu"}</small></span><ArrowRight size={16}/></Link>;
+                }) : validationHighlights.length ? (
                   <div className={`${playerUiStyles.eventList} ${styles.alignedCardContent}`}>
                     {validationHighlights.map(({ section, next }) => {
                       const attempts = next?.attempts.length ?? 0;

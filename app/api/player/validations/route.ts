@@ -1,3 +1,4 @@
+import { playerPassports, usesClassic } from "@/app/api/validations/passport";
 import { requestedOrganizationId } from "@/lib/organizationPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { loadValidationDashboard, resolveValidationPlayerAccess } from "@/app/api/validations/_lib";
@@ -9,6 +10,10 @@ export async function GET(req: NextRequest) {
 
     const childId = String(new URL(req.url).searchParams.get("child_id") ?? "").trim();
     const access = await resolveValidationPlayerAccess(accessToken, childId, "view", requestedOrganizationId(req.url));
+    const passports=await playerPassports(access);
+    const classic=usesClassic(passports,access.organizationIds.length);
+    const visible=passports.filter(p=>p.status!=="ap"||p.marks.length);
+    if(!classic) return NextResponse.json({sections:[],passports:visible,classic,canPractice:!access.isParent && access.canRecordAttempts});
     const dashboard = await loadValidationDashboard(
       access.supabaseAdmin,
       access.effectivePlayerId,
@@ -16,7 +21,7 @@ export async function GET(req: NextRequest) {
       access.canRecordAttempts
     );
 
-    return NextResponse.json(dashboard);
+    return NextResponse.json({...dashboard,passports:visible,classic,canPractice:!access.isParent && access.canRecordAttempts});
   } catch (error: unknown) {
     const status = typeof error === "object" && error && "status" in error ? Number((error as { status?: number }).status ?? 500) : 500;
     return NextResponse.json({ error: error instanceof Error ? error.message : "Server error" }, { status });

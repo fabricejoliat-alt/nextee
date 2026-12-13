@@ -4,6 +4,7 @@ import { useRetainedLoading } from "@/lib/useRetainedLoading";
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import PlayerPassport from "@/components/passport/PlayerPassport";
 import Image from "next/image";
 import { CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Clock3, Flag, Lock, ShieldCheck, Target, Trash2, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
@@ -197,7 +198,7 @@ export default function PlayerValidationsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error === "organization.choose" ? t("organization.choose") : json.error ?? "Erreur d'enregistrement.");
-      setDashboard(json.dashboard as ValidationDashboardPayload);
+      setDashboard(current=>({...current,...json.dashboard}));
       if (result === "success") setExpandedExerciseIds((current) => ({ ...current, [exercise.id]: false }));
       setInfo(txt.saved);
       setNoteDrafts((current) => ({ ...current, [exercise.id]: "" }));
@@ -224,7 +225,7 @@ export default function PlayerValidationsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Erreur de suppression.");
-      setDashboard(json.dashboard as ValidationDashboardPayload);
+      setDashboard(current=>({...current,...json.dashboard}));
       setInfo(txt.deleted);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erreur de suppression.");
@@ -248,7 +249,8 @@ export default function PlayerValidationsPage() {
       {error ? <div className="marketplace-error" role="alert">{error}</div> : null}
       {info ? <div className={styles.notice} role="status"><CheckCircle2 size={17} aria-hidden="true" />{info}</div> : null}
 
-      {loading ? <ValidationsPageSkeleton /> : dashboard ? <div className={styles.content}>
+      {!loading && dashboard?.passports?.map(p=><PlayerPassport key={p.org+p.player} p={p} canPractice={!!dashboard.canPractice}/>)}
+      {loading ? <ValidationsPageSkeleton /> : dashboard && dashboard.classic!==false ? <div className={styles.content}>
         <div className={styles.summary}>
           <div className={styles.summaryTop}>
             <div>

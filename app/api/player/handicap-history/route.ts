@@ -1,3 +1,4 @@
+import {saveHandicap} from "@/lib/server/saveHandicap";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -27,50 +28,6 @@ async function requireUser(req: NextRequest, supabaseAdmin: SupabaseClient) {
   return { ok: true as const, userId: data.user.id };
 }
 
-function normalizeDate(raw: unknown) {
-  const value = String(raw ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  return value;
-}
-
-function normalizeValue(raw: unknown) {
-  if (typeof raw === "number" && Number.isFinite(raw)) return Math.round(raw * 10) / 10;
-  const value = String(raw ?? "").trim().replace(",", ".");
-  if (!value) return null;
-  const n = Number(value);
-  if (!Number.isFinite(n)) return null;
-  const rounded = Math.round(n * 10) / 10;
-  if (rounded < -10 || rounded > 99.9) return null;
-  return rounded;
-}
-
-function normalizeNote(raw: unknown) {
-  const value = String(raw ?? "").trim();
-  return value ? value.slice(0, 500) : null;
-}
-
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-async function syncCurrentHandicap(supabaseAdmin: SupabaseClient, userId: string) {
-  const today = todayIsoDate();
-  const { data, error } = await supabaseAdmin
-    .from("player_handicap_history")
-    .select("value,effective_date")
-    .eq("user_id", userId)
-    .lte("effective_date", today)
-    .order("effective_date", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-
-  const currentValue = data?.value == null ? null : Number(data.value);
-  const { error: updateError } = await supabaseAdmin.from("profiles").update({ handicap: currentValue }).eq("id", userId);
-  if (updateError) throw new Error(updateError.message);
-}
-
 async function listEntries(supabaseAdmin: SupabaseClient, userId: string) {
   const { data, error } = await supabaseAdmin
     .from("player_handicap_history")
@@ -89,7 +46,9 @@ export async function GET(req: NextRequest) {
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     const entries = await listEntries(supabaseAdmin, auth.userId);
-    return NextResponse.json({ entries });
+    const profile=await supabaseAdmin.from("profiles").select("handicap").eq("id",auth.userId).single();
+    if(profile.error) throw profile.error;
+    return NextResponse.json({ entries, current_handicap:profile.data.handicap, can_edit:profile.data.handicap!=null });
   } catch (error: unknown) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Server error" }, { status: 500 });
   }
@@ -102,28 +61,8 @@ export async function POST(req: NextRequest) {
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     const body = await req.json().catch(() => ({}));
-    const effectiveDate = normalizeDate(body?.effective_date);
-    const value = normalizeValue(body?.value);
-    const note = normalizeNote(body?.note);
-
-    if (!effectiveDate) return NextResponse.json({ error: "Date d'effet invalide." }, { status: 400 });
-    if (value == null) return NextResponse.json({ error: "Handicap invalide." }, { status: 400 });
-
-    const { error } = await supabaseAdmin.from("player_handicap_history").insert({
-      user_id: auth.userId,
-      effective_date: effectiveDate,
-      value,
-      note,
-      source: "manual",
-      created_by: auth.userId,
-    });
-
-    if (error) {
-      if (error.code === "23505") return NextResponse.json({ error: "Une entrée existe déjà pour cette date." }, { status: 409 });
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-
-    await syncCurrentHandicap(supabaseAdmin, auth.userId);
+    const failure=await saveHandicap(supabaseAdmin,auth.userId,null,auth.userId,"create",null,body);
+    if(failure)return failure;
     const entries = await listEntries(supabaseAdmin, auth.userId);
     return NextResponse.json({ ok: true, entries });
   } catch (error: unknown) {

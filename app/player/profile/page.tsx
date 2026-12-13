@@ -280,6 +280,7 @@ export default function PlayerProfilePage() {
 
   // ✅ Handicap
   const [handicap, setHandicap] = useState<string>("");
+  const [canEditHandicap,setCanEditHandicap]=useState(false);
   const [handicapHistory, setHandicapHistory] = useState<HandicapHistoryEntry[]>([]);
   const [handicapHistoryLoading, setHandicapHistoryLoading] = useState(false);
   const [handicapHistoryBusy, setHandicapHistoryBusy] = useState(false);
@@ -353,7 +354,8 @@ export default function PlayerProfilePage() {
       if (!res.ok) throw new Error(String(json?.error ?? "Impossible de charger l'historique du handicap."));
       const entries = Array.isArray(json?.entries) ? (json.entries as HandicapHistoryEntry[]) : [];
       setHandicapHistory(entries);
-      if (entries.length > 0) applyHandicapEntries(entries);
+      setCanEditHandicap(json.can_edit===true);
+      setHandicap(json.current_handicap==null?"":String(json.current_handicap));
     } catch (e: unknown) {
       setHandicapHistory([]);
       setInfo(toErrorMessage(e, "Historique du handicap indisponible pour le moment."));
@@ -748,6 +750,7 @@ export default function PlayerProfilePage() {
       if (!res.ok) throw new Error(String(json?.error ?? "Impossible d'enregistrer l'entrée."));
       const entries = Array.isArray(json?.entries) ? (json.entries as HandicapHistoryEntry[]) : [];
       applyHandicapEntries(entries);
+      if(!entries.length)setCanEditHandicap(false);
       resetHandicapForm();
       setInfo(handicapFormMode === "edit" ? "Entrée de handicap modifiée." : "Entrée de handicap ajoutée.");
     } catch (e: unknown) {
@@ -777,6 +780,7 @@ export default function PlayerProfilePage() {
       if (!res.ok) throw new Error(String(json?.error ?? "Impossible de supprimer l'entrée."));
       const entries = Array.isArray(json?.entries) ? (json.entries as HandicapHistoryEntry[]) : [];
       applyHandicapEntries(entries);
+      if(!entries.length)setCanEditHandicap(false);
       if (editingHandicapEntryId === entryId) resetHandicapForm();
       setInfo("Entrée de handicap supprimée.");
     } catch (e: unknown) {
@@ -1084,6 +1088,7 @@ export default function PlayerProfilePage() {
                         value={typeof handicapNumber === "number" ? handicapNumber.toFixed(1) : ""}
                       />
 
+                      {canEditHandicap ? <>
                       <div className={styles.helperText}>
                         Gère ici les évolutions de ton handicap dans le temps. La valeur actuelle du profil est calculée depuis l&apos;entrée active la plus récente.
                       </div>
@@ -1147,6 +1152,7 @@ export default function PlayerProfilePage() {
                         ) : null}
                       </div>
 
+                      </> : <><p>Ton club enregistre ton premier handicap.</p><button type="button" className="btn" onClick={()=>setShowHandicapHistory(v=>!v)}>{showHandicapHistory?"Masquer":"Afficher"} l’historique</button></>}
                       {showHandicapHistory && handicapHistoryLoading ? (
                         <div className={styles.emptyState}>Chargement de l&apos;historique...</div>
                       ) : showHandicapHistory && handicapHistory.length === 0 ? (
@@ -1193,7 +1199,7 @@ export default function PlayerProfilePage() {
                                       <div className={styles.handicapNote}>{entry.note}</div>
                                     ) : null}
                                   </div>
-                                  <div className={styles.entryActions}>
+                                  {canEditHandicap && <div className={styles.entryActions}>
                                     <button
                                       className="btn"
                                       type="button"
@@ -1214,7 +1220,7 @@ export default function PlayerProfilePage() {
                                     >
                                       <Trash2 size={14} />
                                     </button>
-                                  </div>
+                                  </div>}
                                 </div>
                               </div>
                             );

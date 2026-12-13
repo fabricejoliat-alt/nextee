@@ -52,7 +52,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ eventId: st
     const coachTrainingAssistanceEnabled = await isCoachTrainingAssistanceEnabled(supabaseAdmin, clubId, callerId);
 
     const [clubRes, groupRes, attendeesRes, eventCoachesRes, structureRes, feedbackRes, campDayRes] = await Promise.all([
-      clubId ? supabaseAdmin.from("organizations").select("id,name").eq("id", clubId).maybeSingle() : Promise.resolve({ data: null, error: null } as const),
+      clubId ? supabaseAdmin.from("organizations").select("id,name,country_code,org_type").eq("id", clubId).maybeSingle() : Promise.resolve({ data: null, error: null } as const),
       groupId ? supabaseAdmin.from("coach_groups").select("id,name,club_id").eq("id", groupId).maybeSingle() : Promise.resolve({ data: null, error: null } as const),
       supabaseAdmin
         .from("club_event_attendees")
@@ -210,6 +210,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ eventId: st
     return NextResponse.json({
       event,
       campDay: campDayRes.data ?? null,
+      swissClub:clubRes.data?.country_code?.toUpperCase()==="CH"&&clubRes.data?.org_type==="club",
       clubName: String(clubRes.data?.name ?? "Club"),
       groupName: String(groupRes.data?.name ?? "Groupe"),
       attendees,

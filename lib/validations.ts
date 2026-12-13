@@ -39,6 +39,9 @@ export type ValidationSectionItem = {
 };
 
 export type ValidationDashboardPayload = {
+  passports?: import("./juniorPassport").Passport[];
+  classic?: boolean;
+  canPractice?: boolean;
   viewer_user_id: string;
   effective_player_id: string;
   can_record_attempts: boolean;

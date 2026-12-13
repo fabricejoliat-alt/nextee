@@ -1,3 +1,4 @@
+import { editGuardianLink } from "@/lib/server/editGuardianLink";
 import { organizationGuardians } from "@/lib/server/organizationGuardians";
 import { managerMutationError } from "@/lib/server/managerMutationError";
 import { requireManagerClub, activeClubMember } from "@/lib/server/managerAccess";
@@ -172,6 +173,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ clubId: st
     if (!(await activeClubMember(supabaseAdmin, clubId, playerId, "player")) ||
         !(await activeClubMember(supabaseAdmin, clubId, guardianId, "parent"))) {
       return NextResponse.json({ error: "Junior ou parent introuvable dans ce club." }, { status: 404 });
+    }
+    if (body.action === "edit") {
+      const result = await editGuardianLink(supabaseAdmin, clubId, playerId, guardianId, relation, isPrimary);
+      return NextResponse.json(result, { status: result.status });
     }
     const result = await supabaseAdmin.rpc("manage_player_guardian_v1", {
       p_actor_id: auth.callerId, p_club_id: clubId, p_player_id: playerId, p_guardian_id: guardianId,

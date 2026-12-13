@@ -259,6 +259,7 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
     }
   }, [event]);
   const [campDay, setCampDay] = useState<CampDayRow | null>(null);
+  const [swissClub,setSwissClub]=useState(false);
   const [clubName, setClubName] = useState("");
   const [groupName, setGroupName] = useState("");
 
@@ -463,6 +464,7 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
 
       setEvent(ev);
       setCampDay((detailJson?.campDay ?? null) as CampDayRow | null);
+      setSwissClub(detailJson?.swissClub===true);
       setClubName(String(detailJson?.clubName ?? "Club"));
       setCoachClubCount(Number(detailJson?.coachClubCount ?? 1));
       setGroupName(String(detailJson?.groupName ?? "Groupe"));
@@ -766,6 +768,7 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
               {coachTrainingAssistanceEnabled ? t("coachDebrief.reportAction") : t("coachDebrief.attendanceAction")}
             </Link>
           ) : null}
+          {swissClub && event.event_type==="training" && event.status!=="cancelled" && <Link className={actionStyles.primaryButton} href={`/coach/validations?organization_id=${event.club_id}&event_id=${eventId}`}>Valider un exercice</Link>}
           <Link className={actionStyles.backButton} href={`/coach/groups/${groupId}/planning`}>
             <ArrowLeft size={16} aria-hidden="true" />
             {tr("Retour à la planification", "Back to planning")}

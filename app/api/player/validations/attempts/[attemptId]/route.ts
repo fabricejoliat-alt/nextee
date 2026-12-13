@@ -1,3 +1,4 @@
+import { playerPassports, usesClassic } from "@/app/api/validations/passport";
 import { requestedOrganizationId } from "@/lib/organizationPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { loadValidationDashboard, resolveValidationPlayerAccess } from "@/app/api/validations/_lib";
@@ -17,6 +18,7 @@ export async function DELETE(
     if (!attemptId) return NextResponse.json({ error: "Missing attemptId" }, { status: 400 });
 
     const access = await resolveValidationPlayerAccess(accessToken, childId, "edit", requestedOrganizationId(req.url));
+    if(!usesClassic(await playerPassports(access),access.organizationIds.length)) return NextResponse.json({error:"Ces validations nécessitent l’AP."},{status:403});
 
     const attemptRes = await access.supabaseAdmin
       .from("player_validation_attempts")

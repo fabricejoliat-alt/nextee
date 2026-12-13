@@ -1,0 +1,147 @@
+.panel {
+  background: var(--card-bg, #fff);
+  color: var(--text, #192e28);
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid #d4e3d9;
+  border-radius: 18px;
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.panel h2,
+.panel p {
+  margin: 0;
+}
+.panel h2 {
+  font-size: 1.55rem;
+}
+.panel small {
+  display: block;
+  color: #4e675d;
+  font-size: 0.78rem;
+}
+.panel progress {
+  width: 100%;
+  accent-color: #267553;
+  height: 9px;
+}
+.levels,
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.levels button,
+.panel select,
+.panel input {
+  border: 1px solid #a6bbaf;
+  border-radius: 9px;
+  background: white;
+  color: #19392a;
+  padding: 9px;
+  font: inherit;
+  max-width: 100%;
+}
+.levels button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.levels button[aria-pressed="true"] {
+  outline: 2px solid #295c45;
+}
+.levels [data-level="Bronze"] svg {
+  color: #a3572f;
+}
+.levels [data-level="Argent"] svg {
+  color: #617278;
+}
+.levels [data-level="Or"] svg {
+  color: #9a7311;
+}
+.panel details {
+  border-bottom: 1px solid #dae6dd;
+  padding: 8px 0;
+}
+.panel details[open] {
+  padding-bottom: 16px;
+}
+.panel details img {
+  width: min(100%, 520px);
+  height: auto;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.panel details p {
+  margin: 10px 0;
+}
+.panel summary,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.panel summary span + span {
+  font-size: 0.84rem;
+  color: #31634d;
+}
+.row {
+  flex-wrap: wrap;
+}
+.row input {
+  width: 6em;
+}
+.panel label {
+  display: grid;
+  gap: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .levels button svg:last-child:not(:first-child) {
+    animation: badgeIn 0.4s ease-out;
+  }
+  @keyframes badgeIn {
+    from {
+      transform: scale(0.6);
+      opacity: 0.2;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+}
+.panel fieldset {
+  border: 1px solid #ccdcd2;
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.panel fieldset legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.panel summary .thumbnail {
+  width: 64px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+  margin: 0;
+}
+.panel summary .identity {
+  flex: 1;
+}
+.panel summary {
+  min-height: 54px;
+}
+.panel header small {
+  font-weight: 600;
+  margin-bottom: 3px;
+}

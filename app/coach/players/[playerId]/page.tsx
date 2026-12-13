@@ -5,6 +5,7 @@ import { useRetainedLoading } from "@/lib/useRetainedLoading";
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import PlayerPassport from "@/components/passport/PlayerPassport";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -2984,8 +2985,11 @@ function presetToSelectValue(p: Preset): Preset {
       );
     }
 
+    const passportCards=<>{validationDashboard.passports?.map(p=><div key={p.org}><PlayerPassport p={p} canPractice={false}/><Link className="btn" href={`/coach/validations?organization_id=${p.org}&player_id=${playerId}`}>Ouvrir la validation individuelle</Link></div>)}</>;
+    if(validationDashboard.classic===false) return passportCards;
     return (
       <div className={playerStyles.panel} style={{ display: "grid", gap: 14 }}>
+        {passportCards}
         <div
           style={{
             borderWidth: 1,

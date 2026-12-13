@@ -2,6 +2,8 @@
 
 import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
+import CoachPassport from "@/components/passport/CoachPassport";
+import type { Passport } from "@/lib/juniorPassport";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, ClipboardCheck, Flag, ImageIcon, Search, ShieldCheck, Target, Users, X } from "lucide-react";
@@ -27,6 +29,7 @@ export default function CoachValidationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sections, setSections] = useState<CoachValidationSection[]>([]);
+  const [passports,setPassports]=useState<Passport[]>([]);
   const [query, setQuery] = useState("");
   const [activeSectionId, setActiveSectionId] = useState("");
   const [selectedExercise, setSelectedExercise] = useState<SelectedExercise | null>(null);
@@ -42,12 +45,13 @@ export default function CoachValidationsPage() {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
         if (!token) throw new Error("coach.error.session");
-        const response = await fetch("/api/coach/validations", {
+        const event=typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("event_id");
+        const response = await fetch("/api/coach/validations"+(event?"?event_id="+encodeURIComponent(event):""), {
           headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal,
         });
         if (!response.ok) throw new Error(response.status === 401 ? "coach.error.session" : response.status === 403 ? "coach.error.forbidden" : "coach.error.load");
         const payload = await response.json();
-        if (active) setSections(payload.sections ?? []);
+        if (active) { setSections(payload.sections ?? []); setPassports(payload.passports??[]); }
       } catch (cause) {
         if (active) {
           setSections([]);
@@ -84,6 +88,7 @@ export default function CoachValidationsPage() {
       <div><h1>{t("coach.nav.validations")}</h1><p>{t("coach.validation.intro")}</p></div>
       <div className={styles.summary}><ClipboardCheck size={18} aria-hidden="true"/><span>{unavailable ? "—" : challengeCount(totalExercises)}</span></div>
     </div>
+    {passports.length>0&&!error&&<CoachPassport items={passports} reload={()=>setReload(v=>v+1)}/>}
     {error ? <div className={styles.errorAlert} role="alert"><div><b>{t("coach.validation.error")}</b><span>{t(error)}</span></div><button type="button" onClick={() => setReload((value) => value + 1)}>{t("coach.retry")}</button></div> : null}
     <div className={styles.metrics} aria-label={t("coach.validation.summary")} aria-busy={loading}>
       <div><span>{t("coach.validation.available")}</span><strong>{unavailable ? "—" : totalExercises}</strong><small>{t("coach.validation.catalogHint")}</small></div>
