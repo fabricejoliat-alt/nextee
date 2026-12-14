@@ -15,7 +15,6 @@ import {
   skills,
   photo,
   instruction,
-  ruleSituations,
   earned,
   activeLevel,
   exerciseCard,
@@ -67,7 +66,6 @@ export default function PlayerPassport({
   }, [requested, uid]);
   const [level, setLevel] = useState(activeLevel(p.marks, p.medal));
   const [practiced, setPracticed] = useState(p.practiced ?? []);
-  const [answer, setAnswer] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const count = p.marks.filter((m) => m.level === level && m.passed).length;
@@ -131,7 +129,6 @@ export default function PlayerPassport({
                   if (level === l) return;
                   setLevel(l);
                   setOpen([]);
-                  setAnswer(null);
                   setError("");
                 }}
               >
@@ -274,31 +271,6 @@ export default function PlayerPassport({
                     </div>
                     <p>{instruction(level, id)}</p>
                   </div>
-                  {id === "rules" && (
-                    <fieldset>
-                      <legend>{ruleSituations[level].question}</legend>
-                      <div className={styles.actions}>
-                        {ruleSituations[level].choices.map((c, i) => (
-                          <button
-                            key={c}
-                            className={answer === i ? "btn btn-primary" : "btn"}
-                            aria-pressed={answer === i}
-                            onClick={() => setAnswer(i)}
-                          >
-                            {c}
-                          </button>
-                        ))}
-                      </div>
-                      {answer !== null && (
-                        <p role="status">
-                          {answer === ruleSituations[level].answer
-                            ? "Exact ! "
-                            : "Essaie encore. "}
-                          {ruleSituations[level].tip}
-                        </p>
-                      )}
-                    </fieldset>
-                  )}
                   {mark && (
                     <p>
                       {mark.passed ? "Validé" : "À retravailler"} ·{" "}

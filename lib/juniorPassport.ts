@@ -173,34 +173,6 @@ export function photo(level: Level, skill: Skill) {
   );
 }
 
-export const ruleSituations: Record<
-  Level,
-  { question: string; choices: [string, string]; answer: number; tip: string }
-> = {
-  Bronze: {
-    question: "Ta balle se dirige vers des personnes. Que cries-tu ?",
-    choices: ["Balle !", "FORE !"],
-    answer: 1,
-    tip: "Crie FORE immédiatement pour avertir les personnes exposées.",
-  },
-  Argent: {
-    question:
-      "Tu joues une seconde balle à titre provisoire. Quand l’annonces-tu ?",
-    choices: ["Avant de la jouer", "En arrivant près du green"],
-    answer: 0,
-    tip: "Annonce que tu joues une balle provisoire avant de faire le coup.",
-  },
-  Or: {
-    question: "Comment garder un bon rythme sur le parcours ?",
-    choices: [
-      "Attendre son tour pour choisir son club",
-      "Préparer son coup pendant que les autres jouent, en sécurité",
-    ],
-    answer: 1,
-    tip: "Prépare ton coup en avance tout en respectant les autres joueurs.",
-  },
-};
-
 export function golfStage(p: Pick<Passport, "status" | "medal"> & { marks: SkillResult[] }) {
   if (p.status === "ap") return "ap";
   return (
