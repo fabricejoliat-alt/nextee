@@ -19,6 +19,8 @@ const rows = {
   ...coachActivityFormRows,
   "coach.home.attendanceOne": ["{count} présence à compléter", "{count} attendance to complete", "{count} Anwesenheit zu ergänzen", "{count} presenza da completare"],
   "coach.home.evaluationOne": ["{count} évaluation à terminer", "{count} evaluation to finish", "{count} Bewertung abzuschliessen", "{count} valutazione da completare"],
+  "coach.nav.golfSchool": ["École de golf", "Golf school", "Golfschule", "Scuola di golf"],
+  "coach.golfSchool.empty": ["Aucun parcours junior avant l’AP à afficher.", "No junior pathway before course permission to display.", "Kein Juniorenpass vor der Platzreife vorhanden.", "Nessun percorso junior prima dell’autorizzazione al percorso da mostrare."],
   "coach.nav.activity": [
     "Mon activité",
     "My activity",

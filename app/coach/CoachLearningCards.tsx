@@ -91,6 +91,7 @@ export default function CoachLearningCards() {
             <ArrowRight size={16} aria-hidden="true" />
           </Link>)}
         </span> : <Link className={styles.validationEmpty} href="/coach/validations"><ClipboardCheck size={21} aria-hidden="true" /><span>{t("coach.learning.catalog")}</span><ArrowRight size={16} aria-hidden="true" /></Link>}
+        <Link className={styles.validationEmpty} href="/coach/ecole-de-golf"><ClipboardCheck size={21} aria-hidden="true" /><span>{t("coach.nav.golfSchool")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
       </section>
       <Link href="/coach/rules" className={styles.card}>
         <span className={styles.cardHeader}><span><h3>{t("coach.nav.rules")}</h3><p>{t("coach.learning.rulesIntro")}</p></span><ArrowRight size={16} aria-hidden="true" /></span>

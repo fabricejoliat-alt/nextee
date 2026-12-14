@@ -1,3 +1,4 @@
+import { playerUsesGolfSchool } from "@/lib/server/playerGolfSchool";
 import { isMatchPlayRound, type MatchPlayRound } from "@/lib/golfRoundPresentation";
 import { NextResponse, type NextRequest } from "next/server";
 import { bearerTokenFromRequest, playerAccessErrorStatus, resolveAuthenticatedPlayerAccess } from "@/app/api/player/access";
@@ -92,7 +93,10 @@ export async function GET(req: NextRequest) {
         attendance: Object.fromEntries(visibleAttendance.map(row => [row.event_id, row.status])) };
     };
     if (view === "pending") {
-      const data = await timing.measure("training", readTraining);
+      const [data, golfSchool] = await Promise.all([
+        timing.measure("training", readTraining),
+        playerUsesGolfSchool(db, playerId, orgIds),
+      ]);
       const sessionsByEvent = new Map(data.sessions.filter(row => row.club_event_id).map(row => [row.club_event_id, row]));
       const eventsById = new Map(data.events.map(row => [row.id, row]));
       const sessionsById = new Map(data.sessions.map(row => [row.id, row]));
@@ -110,7 +114,7 @@ export async function GET(req: NextRequest) {
       ]));
       if (clubs.error) throw clubs.error;
       if (groups.error) throw groups.error;
-      return NextResponse.json({ ...identity, rows, performanceEnabled: data.performanceEnabled,
+      return NextResponse.json({ ...identity, rows, golfSchool, performanceEnabled: data.performanceEnabled,
         eventById: Object.fromEntries(relevant.map(row => [row.id, row])),
         clubNameById: Object.fromEntries((clubs.data ?? []).map(row => [row.id, row.name])),
         groupNameById: Object.fromEntries((groups.data ?? []).map(row => [row.id, row.name])) }, { headers: { ...legalNoStore, ...timing.headers() } });

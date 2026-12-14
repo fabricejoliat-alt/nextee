@@ -138,6 +138,7 @@ export default function PlayerDesktopDrawer({ open, onClose }: Props) {
   const [viewerRole, setViewerRole] = useState<"player" | "parent">("player");
   const [parentChildren, setParentChildren] = useState<ParentChildLite[]>([]);
   const [selectedChildId, setSelectedChildId] = useState("");
+  const [golfSchool, setGolfSchool] = useState(false);
   const [performanceEnabled, setPerformanceEnabled] = useState(false);
 
   function readDrawerFooterCache(): DrawerFooterCache | null {
@@ -304,6 +305,7 @@ export default function PlayerDesktopDrawer({ open, onClose }: Props) {
         if (!response.ok || cancelled) return;
         const data = await response.json();
         if (cancelled) return;
+        setGolfSchool(data.golfSchool === true);
         setPerformanceEnabled(data.performanceEnabled === true);
         setPendingEvalCount(Array.isArray(data.rows) ? data.rows.length : 0);
       } catch {
@@ -352,7 +354,7 @@ export default function PlayerDesktopDrawer({ open, onClose }: Props) {
       {
         label: t("player.myProgression"),
         items: [
-          { label: t("player.validations"), icon: ShieldCheck, href: ROUTES.validations },
+          { label: t(golfSchool ? "player.golfSchool" : "player.validationSection"), icon: ShieldCheck, href: ROUTES.validations },
           {
             label: t("player.rules"),
             icon: BookOpen,
@@ -378,7 +380,7 @@ export default function PlayerDesktopDrawer({ open, onClose }: Props) {
         ],
       },
     ],
-    [t, locale, pendingEvalCount, performanceEnabled]
+    [t, locale, pendingEvalCount, performanceEnabled, golfSchool]
   );
 
   async function handleLogout() {

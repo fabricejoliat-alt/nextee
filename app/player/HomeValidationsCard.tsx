@@ -27,6 +27,7 @@ export default function HomeValidationsCard({
 }) {
   const tr = (fr: string, en: string, de?: string, it?: string) =>
     pickLocaleText(locale, fr, en, de, it);
+  const schoolTitle = tr("École de golf", "Golf school", "Golfschule", "Scuola di golf");
   const passports = dashboard?.classic
     ? []
     : (dashboard?.passports?.filter((p) => p.status !== "ap") ?? []);
@@ -119,13 +120,15 @@ export default function HomeValidationsCard({
     <section className={ui.panel + " " + styles.homeValidationCard}>
       <div className={ui.panelHeader + " " + styles.learningCardHeader}>
         <div>
-          <h2>{tr("Mes prochaines validations", "My next validations")}</h2>
+          <h2>{dashboard?.golfSchool ? schoolTitle : tr("Mes prochaines validations", "My next validations")}</h2>
           <p>{subtitle}</p>
         </div>
         <Link
           className={ui.textLink}
           href={path}
-          aria-label={tr("Toutes mes validations", "All my validations")}
+          aria-label={dashboard?.golfSchool
+            ? schoolTitle
+            : tr("Toutes mes validations", "All my validations")}
         >
           <ArrowRight size={16} />
         </Link>

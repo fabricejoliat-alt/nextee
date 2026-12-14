@@ -2953,7 +2953,7 @@ function presetToSelectValue(p: Preset): Preset {
       );
     }
 
-    const passportCards=<>{validationDashboard.passports?.map(p=><div key={p.org}><PlayerPassport p={p} canPractice={false}/><Link className={actionStyles.secondaryButton} href={`/coach/validations?organization_id=${p.org}&player_id=${playerId}`}>Ouvrir la validation individuelle</Link></div>)}</>;
+    const passportCards=<>{validationDashboard.passports?.map(p=><div key={p.org}><PlayerPassport p={p} canPractice={false}/>{p.status !== "ap" && <Link className={actionStyles.secondaryButton} href={`/coach/ecole-de-golf?organization_id=${p.org}&player_id=${playerId}`}>Ouvrir la validation individuelle</Link>}</div>)}</>;
     if(validationDashboard.classic===false) return passportCards;
     return (
       <div className={playerStyles.panel} style={{ display: "grid", gap: 14 }}>

@@ -86,6 +86,7 @@ export default function CoachDesktopDrawer({ open, onClose, pendingEvaluationCou
     ] },
     { label: t("coach.nav.tracking"), items: [
       { label: t("coach.nav.validations"), icon: CalendarCheck, href: ROUTES.validations },
+      { label: t("coach.nav.golfSchool"), icon: BookOpen, href: "/coach/ecole-de-golf" },
       { label: t("coach.nav.merit"), icon: Medal, href: ROUTES.merit },
       { label: t("coach.nav.rules"), icon: BookOpen, href: ROUTES.rules },
       { label: etiquetteText(locale).title, icon: BookOpen, href: ROUTES.etiquette },

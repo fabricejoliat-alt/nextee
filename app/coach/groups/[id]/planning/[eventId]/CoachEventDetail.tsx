@@ -768,7 +768,7 @@ export default function CoachEventDetail({ routeParams }: { routeParams: { id: s
               {coachTrainingAssistanceEnabled ? t("coachDebrief.reportAction") : t("coachDebrief.attendanceAction")}
             </Link>
           ) : null}
-          {swissClub && event.event_type==="training" && event.status!=="cancelled" && <Link className={actionStyles.primaryButton} href={`/coach/validations?organization_id=${event.club_id}&event_id=${eventId}`}>Valider un exercice</Link>}
+          {swissClub && event.event_type==="training" && event.status!=="cancelled" && <Link className={actionStyles.primaryButton} href={`/coach/ecole-de-golf?organization_id=${event.club_id}&event_id=${eventId}`}>Valider un exercice</Link>}
           <Link className={actionStyles.backButton} href={`/coach/groups/${groupId}/planning`}>
             <ArrowLeft size={16} aria-hidden="true" />
             {tr("Retour à la planification", "Back to planning")}

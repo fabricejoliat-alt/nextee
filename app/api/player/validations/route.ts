@@ -1,3 +1,4 @@
+import { playerUsesGolfSchool } from "@/lib/server/playerGolfSchool";
 import { golfStage } from "@/lib/juniorPassport";
 import { playerPassports, usesClassic } from "@/app/api/validations/passport";
 import { requestedOrganizationId } from "@/lib/organizationPolicy";
@@ -30,6 +31,7 @@ export async function GET(req: NextRequest) {
       passports.find((p) => p.status === "ap") ??
       passports.find((p) => p.status === "learning") ??
       passports[0];
+    const golfSchool = current ? current.status !== "ap" : await playerUsesGolfSchool(access.supabaseAdmin, access.effectivePlayerId, access.organizationIds);
     const stage = current ? golfStage(current) : undefined;
     const visible = passports.filter(
       (p) => p.status !== "ap" || p.marks.length,
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
         passports: visible,
         classic,
         golfStage: stage,
+        golfSchool,
         canPractice: !access.isParent && access.canRecordAttempts,
       });
     const dashboard = await loadValidationDashboard(
@@ -54,6 +57,7 @@ export async function GET(req: NextRequest) {
       passports: visible,
       classic,
       golfStage: stage,
+      golfSchool,
       canPractice: !access.isParent && access.canRecordAttempts,
     });
   } catch (error: unknown) {
