@@ -121,7 +121,7 @@ export default function MyLegalPage() {
   const currentHistoryChild = children.find((child) => `${child.child_id}:${child.club_id}` === historyChild);
   const subjectName = children.find((child) => child.child_id === subject)?.child_name ?? "votre enfant";
   const authorizationConflict = selected?.kind === "parent_authorization" && parentItems.some(item =>
-    item.doc?.id === selected.id && item.child.child_id === subject && item.conflict);
+    item.doc?.id === selected.id && item.child.child_id === subject && item.conflict && !item.canReconsider);
   const conflictMessage = "Un refus ou un retrait a été enregistré pour ce document. Contactez votre club pour faire vérifier la situation avant de donner un nouvel accord.";
   const dialogNotice = status === "Withdrawal conflict requires review" ? conflictMessage : status || (authorizationConflict ? conflictMessage : "");
   async function showChildHistory(child: Child) {

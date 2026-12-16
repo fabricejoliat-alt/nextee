@@ -10,7 +10,13 @@ export async function GET(req: Request) {
       .select("document_id,beneficiary_id,club_scope,version_id,decision_id,decision,decided_at,conflict")
       .eq("conflict", true).order("decided_at", { ascending: false }).limit(100);
     if (result.error) throw result.error;
-    return reply({ conflicts: result.data });
+    const rows = result.data ?? [];
+    if (!rows.length) return reply({ conflicts: [] });
+    const profiles = await db.from("profiles").select("id,first_name,last_name")
+      .in("id", [...new Set(rows.map(row => row.beneficiary_id))]);
+    if (profiles.error) throw profiles.error;
+    const names = new Map(profiles.data.map(profile => [profile.id, [profile.first_name, profile.last_name].filter(Boolean).join(" ")]));
+    return reply({ conflicts: rows.map(row => ({ ...row, beneficiary_name: names.get(row.beneficiary_id) || null })) });
   } catch { return reply({ error: "Unavailable" }, 503); }
 }
 

@@ -55,7 +55,7 @@ test("a profile link cannot open a document for another beneficiary", async () =
 });
 
 test("a refusal under review explains the blocked authorization beside the button for that child", async () => {
-  const fixture = await legalPageFixture("", true);
+  const fixture = await legalPageFixture("", "review");
   try {
     const row = elements(fixture.h.render()).find(node => node.type === "li"
       && textContent(node).includes("Autorisation d’utilisation pour Enfant two"))!;
@@ -67,5 +67,23 @@ test("a refusal under review explains the blocked authorization beside the butto
     assert.match(textContent(footer), /Un refus ou un retrait.*Contactez votre club/);
     assert.equal(elements(footer).find(node => node.props.className === "primaryButton")?.props.disabled, true);
     assert.deepEqual(fixture.decisions, []);
+  } finally { fixture.cleanup(); }
+});
+
+test("a parent can check the document and authorize their child after their own refusal", async () => {
+  const fixture = await legalPageFixture("?document=authorization-A&beneficiary=two", "own-refusal");
+  try {
+    await flush();
+    const checkbox = elements(fixture.h.render()).find(node => node.props.type === "checkbox")!;
+    checkbox.props.onChange({ target: { checked: true } });
+    const footer = elements(fixture.h.render()).find(node => node.props.className === "modalFooter")!;
+    const authorize = elements(footer).find(node => node.props.className === "primaryButton")!;
+    assert.equal(authorize.props.disabled, false);
+    await authorize.props.onClick();
+    await flush();
+    assert.equal(fixture.decisions.length, 1);
+    const row = elements(fixture.h.render()).find(node => node.type === "li"
+      && textContent(node).includes("Autorisation d’utilisation pour Enfant two"))!;
+    assert.match(textContent(row), /Autorisé/);
   } finally { fixture.cleanup(); }
 });

@@ -73,3 +73,20 @@ test('audience configuration cannot claim a legal review through an old operatio
  assert.equal((await r.post({operation:'configure_audience',expected:{status:'unapproved'}})).status,200);
  assert.equal(r.requests.filter(item=>item.url.pathname.endsWith('review_legal_applicability')).length,0);
 });
+
+test("admin refusals contain the name matching each beneficiary and tolerate a missing profile", async () => {
+  const {managerDatabase} = await import("./helpers/managerRouteHarness.ts");
+  const {db} = managerDatabase({
+    legal_current_state: ["junior-a","junior-b","unknown"].map(beneficiary_id => ({ beneficiary_id, decision:"refused", conflict:true })),
+    profiles: [{id:"junior-b",first_name:"Max",last_name:"Exemple"},{id:"junior-a",first_name:"Zoé",last_name:"Exemple"}],
+  });
+  const handler = loadManagerModule<{GET:(r:Request)=>Promise<Response>}>("app/api/admin/legal/conflicts/route.ts",{
+    "@/lib/server/adminAudit":{withAdminMutationAudit:(fn:unknown)=>fn},
+    "next/server":{NextResponse:{json:Response.json}},
+    "@/lib/server/legalAccess":{legalDb:()=>db,legalAdmin:async()=>({id:"admin"}),legalNoStore:{}},
+  });
+  const response = await handler.GET(new Request("http://test.invalid/api/admin/legal/conflicts"));
+  const {conflicts} = await response.json();
+  assert.deepEqual(Object.fromEntries(conflicts.map((row:{beneficiary_id:string;beneficiary_name:string|null}) =>
+    [row.beneficiary_id,row.beneficiary_name])), {"junior-a":"Zoé Exemple","junior-b":"Max Exemple",unknown:null});
+});

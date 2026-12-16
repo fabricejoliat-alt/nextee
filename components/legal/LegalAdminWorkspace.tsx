@@ -47,7 +47,7 @@ export default function LegalAdminWorkspace() {
   const [requests, setRequests] = useState<Array<{ id: string; contact_email: string; request_kind: string; status: string; created_at: string; description: string }>>([]);
   const [requestNote, setRequestNote] = useState("");
   const [decisions, setDecisions] = useState<Array<{ id: string; actor_id: string; beneficiary_id: string; decision: string; rendered_snapshot: { title?: string; body?: string; locale?: string }; decided_at: string }>>([]);
-  const [conflicts, setConflicts] = useState<Array<{ document_id: string; beneficiary_id: string; club_scope: string | null; decision: string; decided_at: string }>>([]);
+  const [conflicts, setConflicts] = useState<Array<{ document_id: string; beneficiary_id: string; beneficiary_name: string | null; club_scope: string | null; decision: string; decided_at: string }>>([]);
   const [resolutionReason, setResolutionReason] = useState("");
   const load = useCallback(async () => {
     const token = (await supabase.auth.getSession()).data.session?.access_token;
@@ -328,7 +328,7 @@ export default function LegalAdminWorkspace() {
     </section>
     <section className={styles.panel}>
       <h2>Retraits à résoudre</h2>
-      <p>Une nouvelle autorisation reste bloquée jusqu’à une résolution motivée. Le retrait demeure dans l’historique.</p>
+      <p>Un parent peut revenir sur son propre refus d’utilisation si aucune autre opposition ne reste à examiner. Un retrait nécessite une résolution motivée.</p>
       <button onClick={async () => { try { const token = (await supabase.auth.getSession()).data.session?.access_token;
         const response = await adminFetch("/api/admin/legal/conflicts", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const data = await response.json(); if (!response.ok) throw new Error(data.error); setConflicts(data.conflicts); }
@@ -336,7 +336,7 @@ export default function LegalAdminWorkspace() {
       <label>Motif de résolution<textarea disabled={busy} value={resolutionReason} onChange={(e) => setResolutionReason(e.target.value)}
         placeholder="Contrôles réalisés et justification de la réautorisation" style={{ display: "block", width: "100%" }} /></label>
       {conflicts.map((row) => <details key={`${row.document_id}-${row.beneficiary_id}-${row.club_scope}`}>
-        <summary>{row.decision} · {new Date(row.decided_at).toLocaleString()} · {row.beneficiary_id.slice(0, 8)}</summary>
+        <summary>{row.beneficiary_name || row.beneficiary_id} · {row.decision === "refused" ? "Refus" : "Retrait"} · {new Date(row.decided_at).toLocaleString()}</summary>
         <p>Document : {row.document_id} · Club : {row.club_scope ?? "plateforme"} · Bénéficiaire : {row.beneficiary_id}</p>
         <button disabled={resolutionReason.trim().length < 20 || busy} onClick={async () => { setBusy(true); try {
           const token = (await supabase.auth.getSession()).data.session?.access_token;

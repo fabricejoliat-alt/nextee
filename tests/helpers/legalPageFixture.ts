@@ -1,7 +1,7 @@
 import { coachComponentHarness, flush } from "./coachComponentHarness.ts";
 import { checklistChild, checklistDoc } from "./legalChecklistFixtures.ts";
 
-export async function legalPageFixture(search = "", authorizationConflict = false) {
+export async function legalPageFixture(search = "", authorizationConflict: false | "review" | "own-refusal" = false) {
   const previous = { document: globalThis.document, window: globalThis.window, HTMLButtonElement: globalThis.HTMLButtonElement };
   globalThis.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {}, body: { style: { overflow: "" } }, activeElement: null } as unknown as Document;
   globalThis.window = { location: { search }, addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
@@ -18,6 +18,7 @@ export async function legalPageFixture(search = "", authorizationConflict = fals
     const state = children[1].states.find(row => row.document_id === "authorization-A")!;
     state.decision = "refused";
     state.conflict = true;
+    state.can_reconsider = authorizationConflict === "own-refusal";
     children[1].consent_status = "refused";
   }
   let beneficiary = ""; let documentId = "";
@@ -44,6 +45,8 @@ export async function legalPageFixture(search = "", authorizationConflict = fals
       if (path === "/api/legal/decide") {
         decisions.push({ ...body, beneficiary, documentId });
         const child = children.find(child => child.child_id === beneficiary && child.club_id === "A")!;
+        child.states = child.states.filter(state => state.document_id !== documentId);
+        if (body.decision === "authorized") child.consent_status = "granted";
         child.states.push({ document_id: documentId, version_id: `v-${documentId}`, decision: body.decision, conflict: false });
         return Response.json({ ok: true });
       }

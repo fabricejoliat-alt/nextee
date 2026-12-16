@@ -14,12 +14,19 @@ export async function legalChildren(db: SupabaseClient, actorId: string) {
     db.from("legal_representative_assertions").select("child_id,club_id,status").eq("guardian_id", actorId),
     db.from("profiles").select("id,first_name,last_name").in("id", ids),
     db.from("organizations").select("id,name,org_type").in("id", orgIds),
-    db.from("legal_current_state").select("document_id,beneficiary_id,club_scope,version_id,decision,conflict").in("beneficiary_id", ids),
+    db.from("legal_current_state").select("decision_id,document_id,beneficiary_id,club_scope,version_id,decision,conflict").in("beneficiary_id", ids),
     db.from("academy_roster_entries").select("academy_id,player_id,status,origin_type,source_approved_at").in("academy_id", orgIds).in("player_id", ids),
     db.from("legal_decisions").select("document_id,beneficiary_id,club_id,version_id,decision,decided_at")
       .eq("actor_id", actorId).in("beneficiary_id", ids).eq("source", "user_flow").order("decided_at", { ascending: false }),
   ]);
   for (const result of [links, parentMemberships, memberships, assertions, profiles, organizations, states, roster, ownChoices]) if (result.error) throw result.error;
+  const refusals = (states.data ?? []).filter(row => row.conflict && row.decision === "refused").map(row => row.decision_id);
+  const reconsiderable = new Set<string>();
+  if (refusals.length) {
+    const result = await db.rpc("reconsiderable_parent_refusals", { p_actor: actorId, p_decisions: refusals });
+    if (result.error && result.error.code !== "PGRST202") throw result.error;
+    for (const id of result.data ?? []) reconsiderable.add(id);
+  }
   return (scopes.data ?? []).flatMap(scope => {
     const membership = (memberships.data ?? []).find(row => row.user_id === scope.player_id && row.organization_id === scope.organization_id);
     if (!membership || !(parentMemberships.data ?? []).some(row => row.organization_id === scope.organization_id)) return [];
@@ -39,6 +46,7 @@ export async function legalChildren(db: SupabaseClient, actorId: string) {
       other_clubs_pending: [], representation_verified: verified, consent_status: membership.player_consent_status,
       own_choices: (ownChoices.data ?? []).filter(row => row.beneficiary_id === scope.player_id && (row.club_id === scope.organization_id || row.club_id === null))
         .filter((row, index, rows) => rows.findIndex(other => other.document_id === row.document_id) === index),
-      states: (states.data ?? []).filter(row => row.beneficiary_id === scope.player_id && (row.club_scope === scope.organization_id || row.club_scope === null)) }];
+      states: (states.data ?? []).filter(row => row.beneficiary_id === scope.player_id && (row.club_scope === scope.organization_id || row.club_scope === null))
+        .map(row => ({ ...row, can_reconsider: editable && reconsiderable.has(row.decision_id) })) }];
   });
 }
