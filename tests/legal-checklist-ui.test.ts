@@ -53,3 +53,19 @@ test("a profile link cannot open a document for another beneficiary", async () =
     assert.deepEqual(fixture.decisions, []);
   } finally { fixture.cleanup(); }
 });
+
+test("a refusal under review explains the blocked authorization beside the button for that child", async () => {
+  const fixture = await legalPageFixture("", true);
+  try {
+    const row = elements(fixture.h.render()).find(node => node.type === "li"
+      && textContent(node).includes("Autorisation d’utilisation pour Enfant two"))!;
+    await elements(row).find(node => node.type === "button")!.props.onClick();
+    await flush();
+    const checkbox = elements(fixture.h.render()).find(node => node.props.type === "checkbox")!;
+    checkbox.props.onChange({ target: { checked: true } });
+    const footer = elements(fixture.h.render()).find(node => node.props.className === "modalFooter")!;
+    assert.match(textContent(footer), /Un refus ou un retrait.*Contactez votre club/);
+    assert.equal(elements(footer).find(node => node.props.className === "primaryButton")?.props.disabled, true);
+    assert.deepEqual(fixture.decisions, []);
+  } finally { fixture.cleanup(); }
+});

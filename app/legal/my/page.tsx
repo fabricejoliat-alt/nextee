@@ -98,8 +98,8 @@ export default function MyLegalPage() {
   async function sendCode() { if (!presentation) return; setBusy(true); try { await api("/api/legal/parent-confirmation", { presentation_id: presentation.id });
     setStatus("Code envoyé à l’adresse vérifiée du parent."); } catch (error) { setStatus(error instanceof Error ? error.message : "Indisponible"); } finally { setBusy(false); } }
   async function decide(decision: string) { if (!presentation) return; setBusy(true); setStatus("");
-    const key = pendingKey || crypto.randomUUID(); setPendingKey(key);
-    try { await api("/api/legal/decide", { presentation_id: presentation.id, decision, idempotency_key: key, parent_code: code });
+    try { const key = pendingKey || crypto.randomUUID(); setPendingKey(key);
+      await api("/api/legal/decide", { presentation_id: presentation.id, decision, idempotency_key: key, parent_code: code });
       setStatus("Décision enregistrée."); closePresentation(); setPendingKey(""); await refresh(); }
     catch (error) { setStatus(error instanceof Error ? error.message : "Indisponible"); } finally { setBusy(false); } }
   function download(row: Decision) { const blob = new Blob([JSON.stringify(row, null, 2)], { type: "application/json" });
@@ -120,6 +120,10 @@ export default function MyLegalPage() {
   const canEnter = access.state === "ready" && accessMissing.length === 0 && (destination === "/admin" || unanswered.length === 0) && !juniorConsentMissing && !parentConsentMissing && !playerProfileMissing && homeDestinations.has(destination);
   const currentHistoryChild = children.find((child) => `${child.child_id}:${child.club_id}` === historyChild);
   const subjectName = children.find((child) => child.child_id === subject)?.child_name ?? "votre enfant";
+  const authorizationConflict = selected?.kind === "parent_authorization" && parentItems.some(item =>
+    item.doc?.id === selected.id && item.child.child_id === subject && item.conflict);
+  const conflictMessage = "Un refus ou un retrait a été enregistré pour ce document. Contactez votre club pour faire vérifier la situation avant de donner un nouvel accord.";
+  const dialogNotice = status === "Withdrawal conflict requires review" ? conflictMessage : status || (authorizationConflict ? conflictMessage : "");
   async function showChildHistory(child: Child) {
     setHistoryChild(`${child.child_id}:${child.club_id}`); setChildHistory([]);
     try { const result = await api(`/api/legal/history?beneficiary_id=${encodeURIComponent(child.child_id)}&club_id=${encodeURIComponent(child.club_id)}`);
@@ -175,7 +179,7 @@ export default function MyLegalPage() {
         {canEnter ? <Link className={styles.primaryButton} href={destination}>Accéder à ActiviTee <ArrowRight size={17} aria-hidden="true" /></Link>
           : <button type="button" className={styles.primaryButton} disabled>Accéder à ActiviTee <ArrowRight size={17} aria-hidden="true" /></button>}
       </section>
-      {status && <p className={styles.notice} role="status">{status}</p>}
+      {!presentation && status && <p className={styles.notice} role="status">{status}</p>}
       <details className={styles.historyArchive} open><summary>Historique des réponses <ChevronDown size={17} aria-hidden="true" /></summary>
       <section className={styles.section} aria-labelledby="history-title"><div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Vos preuves</span><h2 id="history-title">Historique de mes décisions</h2></div></div><DecisionHistory rows={history} onDownload={download} empty="Aucune décision enregistrée pour le moment." /></section>
       {verifiedChildren.length > 0 && <section className={styles.section} aria-labelledby="children-title"><div className={styles.sectionHeading}><div><span className={styles.sectionEyebrow}>Représentation parentale</span><h2 id="children-title">Décisions concernant mes enfants</h2></div></div>
@@ -188,7 +192,7 @@ export default function MyLegalPage() {
   </div>
   {presentation && <div className={styles.modalBackdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) closePresentation(); }}><section role="dialog" aria-modal="true" aria-labelledby="legal-title" className={styles.modal}>
     <div className={styles.modalHeader}><div><span className={styles.sectionEyebrow}>Document à lire</span><h2 id="legal-title">{presentation.rendered_snapshot.title}</h2><p>Version {presentation.rendered_snapshot.version_number} · {presentation.rendered_snapshot.locale.toUpperCase()}</p></div><button ref={closeButton} type="button" className={styles.closeButton} aria-label="Fermer le document" onClick={closePresentation}><X size={21} aria-hidden="true" /></button></div>
-    <div className={styles.modalScroll}>{status && <p className={styles.notice} role="status">{status}</p>}<article className={styles.legalText}>{presentation.rendered_snapshot.body}</article>
+    <div className={styles.modalScroll}><article className={styles.legalText}>{presentation.rendered_snapshot.body}</article>
       {selected?.kind === "parent_authorization" && <label className={styles.parentConsentCheck}><input type="checkbox" checked={parentConsentChecked} onChange={(event) => setParentConsentChecked(event.target.checked)} /><span>Je confirme être habilité à autoriser {subjectName} et avoir lu ce document.</span></label>}
       {subject !== "self" && <div className={styles.confirmationBox}><div className={styles.confirmationHeading}><LockKeyhole size={19} aria-hidden="true" /><strong>Confirmation parentale</strong></div>
         {parentCodeRequired ? <><p>Cette décision concerne {subjectName}. Une confirmation par code envoyé à votre adresse e-mail vérifiée est nécessaire.</p>
@@ -198,7 +202,7 @@ export default function MyLegalPage() {
           : <><p>Cette décision concerne {subjectName}. Aucun code supplémentaire n’est nécessaire : votre compte Parent, votre lien avec ce junior et votre adresse e-mail vérifiée sont contrôlés. Votre décision reste enregistrée avec ce document et sa version.</p>
             {!parentConfirmation.email_ready && <p>Votre adresse e-mail doit être vérifiée avant de confirmer cette décision.</p>}</>}</div>}
     </div>
-    <div className={styles.modalFooter}><button type="button" className={styles.primaryButton} disabled={busy || (selected?.kind === "parent_authorization" && !parentConsentChecked) || (subject !== "self" && (!parentConfirmation.email_ready || (parentCodeRequired && !/^\d{6}$/.test(code))))} onClick={() => decide(({ accept: "accepted", acknowledge: "acknowledged", authorize: "authorized", consent: "consented", read: "acknowledged" } as Record<string,string>)[selected?.action_kind ?? "accept"])}><Check size={17} aria-hidden="true" /> {presentation.rendered_snapshot.action_label}</button><button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => decide("refused")}>Refuser</button>{(selected?.kind === "specific_consent" || (selected?.kind === "parent_authorization" && parentItems.some((item) => item.doc?.id === selected.id && item.child.child_id === subject && item.complete))) && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => decide("withdrawn")}>Retirer mon consentement</button>}<button type="button" className={styles.textButton} onClick={closePresentation}>Fermer</button></div>
+    <div className={styles.modalFooter}>{dialogNotice && <p className={styles.notice} role="status">{dialogNotice}</p>}<button type="button" className={styles.primaryButton} disabled={busy || authorizationConflict || (selected?.kind === "parent_authorization" && !parentConsentChecked) || (subject !== "self" && (!parentConfirmation.email_ready || (parentCodeRequired && !/^\d{6}$/.test(code))))} onClick={() => decide(({ accept: "accepted", acknowledge: "acknowledged", authorize: "authorized", consent: "consented", read: "acknowledged" } as Record<string,string>)[selected?.action_kind ?? "accept"])}><Check size={17} aria-hidden="true" /> {presentation.rendered_snapshot.action_label}</button><button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => decide("refused")}>Refuser</button>{(selected?.kind === "specific_consent" || (selected?.kind === "parent_authorization" && parentItems.some((item) => item.doc?.id === selected.id && item.child.child_id === subject && item.complete))) && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => decide("withdrawn")}>Retirer mon consentement</button>}<button type="button" className={styles.textButton} onClick={closePresentation}>Fermer</button></div>
   </section></div>}
   </main>;
 }

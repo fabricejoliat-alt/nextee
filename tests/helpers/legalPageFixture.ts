@@ -1,19 +1,25 @@
 import { coachComponentHarness, flush } from "./coachComponentHarness.ts";
 import { checklistChild, checklistDoc } from "./legalChecklistFixtures.ts";
 
-export async function legalPageFixture(search = "") {
+export async function legalPageFixture(search = "", authorizationConflict = false) {
   const previous = { document: globalThis.document, window: globalThis.window, HTMLButtonElement: globalThis.HTMLButtonElement };
   globalThis.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {}, body: { style: { overflow: "" } }, activeElement: null } as unknown as Document;
   globalThis.window = { location: { search }, addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
   globalThis.HTMLButtonElement = class {} as typeof HTMLButtonElement;
   const docs = [checklistDoc("Conditions ActiviTee", null, "terms"), ...["A", "B"].flatMap(club => [
     checklistDoc(`authorization-${club}`, club, "parent_authorization"), checklistDoc(`consent-${club}`, club)])];
-  docs.filter(doc => doc.kind === "specific_consent").forEach(doc => { doc.purpose_key = "coaching.ai"; });
+  docs.filter(doc => doc.kind === "specific_consent").forEach(doc => { doc.purpose_key = "coaching.ai"; doc.own_choice = doc.state; });
   docs.forEach(doc => { doc.version!.snapshot.translations!.fr.title = doc.kind === "terms" ? "Conditions d’utilisation d’ActiviTee"
     : doc.kind === "parent_authorization" ? "Autorisation d’utilisation pour {{child_name}}" : "Utilisation de l’assistance IA"; });
   const children = [checklistChild("one", "A"), checklistChild("two", "A"), checklistChild("one", "B")];
   children.forEach(child => { child.representation_verified = false; child.can_decide = true; });
   children[1].states = children[1].states.filter(state => state.document_id !== "consent-A");
+  if (authorizationConflict) {
+    const state = children[1].states.find(row => row.document_id === "authorization-A")!;
+    state.decision = "refused";
+    state.conflict = true;
+    children[1].consent_status = "refused";
+  }
   let beneficiary = ""; let documentId = "";
   const decisions: object[] = [];
   const h = coachComponentHarness("app/legal/my/page.tsx", {
