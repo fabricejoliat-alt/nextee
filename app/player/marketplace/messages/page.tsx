@@ -62,7 +62,7 @@ function MessageCard({ row, sent, canEdit, context, onDelete }: { row: Message; 
       <div className={styles.messageMeta}><span><Mail size={14} aria-hidden="true" />{sent ? `${text("to")} ` : ""}{row.correspondent || row.reply_email || text("member")}</span>
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time></div>
     </div></header>
-    <p className={styles.messageBody}>{row.message}</p>
+    <p className={styles.messageBody} data-inbox-message={sent ? undefined : row.id}>{row.message}</p>
     {replied && <InlineNotice variant="success" title={text("replied")} />}
     {error && <InlineNotice variant="error" title={error} />}
     <div className={styles.messageActions}>
@@ -92,6 +92,8 @@ function Inbox() {
   const [canEdit, setCanEdit] = useState(false), [hasMore, setHasMore] = useState(false);
   const [deleted, setDeleted] = useState<Message | null>(null), [undoBusy, setUndoBusy] = useState(false);
   const generation = useRef(0), moreLock = useRef(false), undoLock = useRef(false);
+  const messageList = useRef<HTMLDivElement>(null);
+  const seenBodies = useRef(new WeakSet<Element>());
   const href = (box: boolean) => {
     const query = new URLSearchParams();
     if (box) query.set("box", "sent");
@@ -118,6 +120,42 @@ function Inbox() {
     finally { if (current === generation.current) setBusy(false); }
   }, [messageId, sent, childId]); // The explicit child change must reload the inbox.
   useEffect(() => { setDeleted(null); void load(); const active = generation.current; return () => { if (generation.current === active) generation.current = active + 1; }; }, [load]);
+  useEffect(() => {
+    const list = messageList.current;
+    if (!list || sent || !context) return;
+    let active = true;
+    const observer = new IntersectionObserver(async entries => {
+      if (!active || document.visibilityState !== "visible") return;
+      const visible = entries.filter(entry => entry.isIntersecting && entry.intersectionRect.height > 0)
+        .map(entry => entry.target as HTMLElement);
+      if (!visible.length) return;
+      for (const body of visible) observer.unobserve(body);
+      try {
+        for (let start = 0; start < visible.length; start += 50) {
+          const batch = visible.slice(start, start + 50);
+          await mutate({ action: "read", message_ids: batch.map(body => body.dataset.inboxMessage) }, context);
+          for (const body of batch) seenBodies.current.add(body);
+          window.dispatchEvent(new Event("marketplace:messages-read"));
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "unavailable");
+      }
+    });
+    const observeVisibleTab = () => {
+      observer.disconnect();
+      if (document.visibilityState !== "visible") return;
+      for (const body of list.querySelectorAll("[data-inbox-message]")) {
+        if (!seenBodies.current.has(body)) observer.observe(body);
+      }
+    };
+    observeVisibleTab();
+    document.addEventListener("visibilitychange", observeVisibleTab);
+    return () => {
+      active = false;
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", observeVisibleTab);
+    };
+  }, [messages, sent, context, busy]);
   async function more() {
     if (moreLock.current) return;
     moreLock.current = true; setMoreBusy(true);
@@ -157,7 +195,7 @@ function Inbox() {
     {!busy && context && !canEdit && <InlineNotice variant="info" title={text("readOnly")} />}
     {busy ? <div className={playerUi.panel}><ListLoadingBlock label={t("common.loading")} /></div>
       : !error && !messages.length ? <div className={playerUi.panel}><div className={playerUi.empty}><InboxIcon size={20} aria-hidden="true" />{sent ? text("noSent") : marketplaceSafetyText(locale, "noMessages")}</div></div>
-      : context && <div className={styles.messageList}>{messages.map(row => <MessageCard key={row.id} row={row} sent={sent} context={context} canEdit={canEdit} onDelete={() => remove(row)} />)}</div>}
+      : context && <div className={styles.messageList} ref={messageList}>{messages.map(row => <MessageCard key={row.id} row={row} sent={sent} context={context} canEdit={canEdit} onDelete={() => remove(row)} />)}</div>}
     {!busy && hasMore && <button className={playerUi.secondary} type="button" disabled={moreBusy} onClick={() => void more()}>{moreBusy ? t("common.loading") : text("more")}</button>}
   </div></div>;
 }

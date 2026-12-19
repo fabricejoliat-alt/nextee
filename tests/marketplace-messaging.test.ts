@@ -15,6 +15,26 @@ function setup(options: { denied?: boolean; canEdit?: boolean; blocked?: boolean
   return {...f,route,req,accessCalls,pushes};
 }
 
+test("read-only guardians count and acknowledge messages in their own authorized inbox context", async () => {
+  const f = setup({ canEdit: false });
+  const args = { p_viewer: id(9), p_recipient: id(2), p_clubs: [id(10)] };
+  const body = { action: "read", child_id: id(2), message_ids: [id(1)] };
+  assert.equal((await f.route.GET(f.req("GET", {}, `?unread=1&child_id=${id(2)}`))).status, 200);
+  assert.equal((await f.route.POST(f.req("POST", body))).status, 200);
+  assert.deepEqual(f.rpcs, [
+    { name: "marketplace_unread_message_count", args },
+    { name: "mark_marketplace_messages_read", args: { ...args, p_messages: body.message_ids } },
+  ]);
+  assert.deepEqual(f.accessCalls.map(call => call[2]), ["view", "view"]);
+  for (const message_ids of [[], [null], Array(51).fill(id(1))]) {
+    assert.equal((await f.route.POST(f.req("POST", { ...body, message_ids }))).status, 400);
+  }
+  const denied = setup({ denied: true });
+  assert.equal((await denied.route.POST(denied.req("POST", body))).status, 403);
+  assert.equal((await denied.route.GET(denied.req("GET", {}, "?unread=1"))).status, 403);
+  assert.equal(denied.rpcs.length, 0);
+});
+
 test("inbox excludes other people's and deleted messages; sent mailbox hides reply addresses",async()=>{
   const f=setup();
   const response=await f.route.GET(f.req("GET"));assert.equal(response.status,200);

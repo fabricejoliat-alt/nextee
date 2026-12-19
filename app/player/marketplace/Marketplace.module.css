@@ -5,6 +5,12 @@
 
 @media(max-width:640px){:global(.player-page-root) .header .title{align-self:stretch!important;width:100%!important}}
 
+.listingActions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.listingActions > a { min-width: 0; text-align: center; }
+.listingActions svg { flex-shrink: 0; }
+.unreadBadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #35483b; color: white; font-size: 11px; font-variant-numeric: tabular-nums; }
+@media(max-width:640px) { .listingActions { grid-template-columns: minmax(0, 1fr); } }
+
 :global(.player-page-root) .page > .filterSection { padding: 18px !important; }
 .filterRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .filterTitle { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; color: #35483b; font-size: 12px; font-weight: 750; }

@@ -11,6 +11,13 @@ export async function GET(req: Request) {
     const db = createAdminClient(), query = new URL(req.url).searchParams;
     const access = await resolveMarketplaceAccess(db, token, query.get("child_id") ?? "", "view", false);
     if ("error" in access) return reply({ error: "forbidden" }, access.status);
+    if (query.get("unread") === "1") {
+      const { data, error } = await db.rpc("marketplace_unread_message_count", {
+        p_viewer: access.viewerUserId, p_recipient: access.effectiveUserId, p_clubs: access.clubIds,
+      });
+      if (error) throw error;
+      return reply({ count: data });
+    }
     const sent = query.get("box") === "sent";
     const offset = Number(query.get("offset") ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000) return reply({ error: "invalid_request" }, 400);
@@ -57,11 +64,24 @@ export async function POST(req: Request) {
     if (raw.length > 12000) return reply({ error: "invalid_request" }, 413);
     let input;
     try { input = JSON.parse(raw); } catch { return reply({ error: "invalid_request" }, 400); }
-    if (!input || typeof input !== "object" || Array.isArray(input) || !marketplaceUuid(input.message_id)
-      || !["reply", "delete", "restore"].includes(input.action)) return reply({ error: "invalid_request" }, 400);
+    if (!input || typeof input !== "object" || Array.isArray(input)) return reply({ error: "invalid_request" }, 400);
+    const reading = input.action === "read";
+    if (reading) {
+      if (!Array.isArray(input.message_ids) || input.message_ids.length < 1 || input.message_ids.length > 50
+        || !input.message_ids.every(marketplaceUuid)) return reply({ error: "invalid_request" }, 400);
+    } else if (!marketplaceUuid(input.message_id) || !["reply", "delete", "restore"].includes(input.action)) {
+      return reply({ error: "invalid_request" }, 400);
+    }
     const db = createAdminClient();
-    const access = await resolveMarketplaceAccess(db, token, String(input.child_id ?? ""), "edit", false);
+    const access = await resolveMarketplaceAccess(db, token, String(input.child_id ?? ""), reading ? "view" : "edit", false);
     if ("error" in access) return reply({ error: "forbidden" }, access.status);
+    if (reading) {
+      const { error } = await db.rpc("mark_marketplace_messages_read", {
+        p_viewer: access.viewerUserId, p_recipient: access.effectiveUserId, p_clubs: access.clubIds, p_messages: input.message_ids,
+      });
+      if (error) throw error;
+      return reply({ ok: true });
+    }
     const original = await db.from("marketplace_contact_messages").select("id,sender_id,recipient_id")
       .eq("id", input.message_id).in("club_id", access.clubIds).maybeSingle();
     if (original.error) throw original.error;

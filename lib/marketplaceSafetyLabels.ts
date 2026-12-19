@@ -19,7 +19,7 @@ const labels = {
   queueRejected: ["Refusées", "Declined", "Abgelehnt", "Rifiutati"],
   publicationStatus: ["Statut de publication", "Publication status", "Veröffentlichungsstatus", "Stato di pubblicazione"],
   decision: ["Décision de modération", "Moderation decision", "Moderationsentscheidung", "Decisione di moderazione"],
-  messages: ["Messages", "Messages", "Nachrichten", "Messaggi"],
+  messages: ["Messagerie", "Messages", "Nachrichten", "Messaggi"],
   noMessages: ["Aucun message reçu pour l’enfant ou le compte sélectionné.", "No messages for the selected child or account.", "Keine Nachrichten für das ausgewählte Kind oder Konto.", "Nessun messaggio per il figlio o l’account selezionato."],
   reportMessage: ["Signaler le message", "Report message", "Nachricht melden", "Segnala messaggio"],
   blockSender: ["Bloquer cet expéditeur", "Block this sender", "Absender blockieren", "Blocca mittente"],

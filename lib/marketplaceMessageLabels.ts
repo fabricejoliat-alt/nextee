@@ -1,5 +1,7 @@
 import type { AppLocale } from "@/lib/i18n/messages";
 const labels = {
+  unreadOne: ["message non lu", "unread message", "ungelesene Nachricht", "messaggio non letto"],
+  unreadMany: ["messages non lus", "unread messages", "ungelesene Nachrichten", "messaggi non letti"],
   received: ["Reçus", "Received", "Empfangen", "Ricevuti"],
   sent: ["Envoyés", "Sent", "Gesendet", "Inviati"],
   reply: ["Répondre", "Reply", "Antworten", "Rispondi"],

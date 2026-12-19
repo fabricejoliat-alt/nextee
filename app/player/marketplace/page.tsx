@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { loadPlayerMarketplace } from "@/lib/playerMarketplaceRead";
 import styles from "./Marketplace.module.css";
 import { marketplaceSafetyText } from "@/lib/marketplaceSafetyLabels";
+import { marketplaceMessageText } from "@/lib/marketplaceMessageLabels";
 import PlayerBreadcrumb from "@/components/player/PlayerBreadcrumb";
 import MarketplaceRulesButton from "@/components/player/MarketplaceRulesButton";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -74,6 +75,8 @@ export default function PlayerMarketplaceHome() {
   const [error, setError] = useState<string | null>(null);
 
   const [items, setItems] = useState<Item[]>([]);
+  const [mailboxChild, setMailboxChild] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [mainImageByItemId, setMainImageByItemId] = useState<Record<string, string>>({});
 
   // ✅ Ancre au-dessus de la liste (plus fiable que window.scrollTo(0) avec header fixed)
@@ -112,10 +115,12 @@ export default function PlayerMarketplaceHome() {
       });
       if(json.viewerUserId!==json.effectiveUserId)window.localStorage.setItem("parent:selected_child_id",json.effectiveUserId);
       else if(!explicitChildId)window.localStorage.removeItem("parent:selected_child_id");
+      setMailboxChild(json.viewerUserId === json.effectiveUserId ? "" : json.effectiveUserId);
 
       setItems((json?.items ?? []) as Item[]);
       setMainImageByItemId((json?.mainImageByItemId ?? {}) as Record<string, string>);
     } catch (loadError: unknown) {
+      setMailboxChild(null);
       setItems([]);
       setMainImageByItemId({});
       setError(loadError instanceof Error ? loadError.message : t("marketplace.noActiveClub"));
@@ -127,6 +132,40 @@ export default function PlayerMarketplaceHome() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setUnreadCount(0);
+    if (mailboxChild === null) return;
+    let latest = 0;
+    async function refresh() {
+      if (document.visibilityState !== "visible") return;
+      const request = ++latest;
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) return;
+        const query = new URLSearchParams({ unread: "1" });
+        if (mailboxChild) query.set("child_id", mailboxChild);
+        const response = await fetch(`/api/player/marketplace/messages?${query}`, {
+          headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: "no-store",
+        });
+        if (!response.ok) return;
+        const { count } = await response.json();
+        if (request === latest) setUnreadCount(count);
+      } catch { /* The listings and inbox link remain usable if the count is unavailable. */ }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("marketplace:messages-read", refresh);
+    window.addEventListener("notifications:changed", refresh);
+    return () => {
+      latest++;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("marketplace:messages-read", refresh);
+      window.removeEventListener("notifications:changed", refresh);
+    };
+  }, [mailboxChild]);
 
   const previousCategory = useRef(selectedCategory);
 
@@ -200,28 +239,29 @@ export default function PlayerMarketplaceHome() {
     scrollToListTopStable(); // ✅ corrige surtout le cas "Suivant"
   }
 
+  const childQuery = mailboxChild ? `?child_id=${encodeURIComponent(mailboxChild)}` : "";
+  const inboxLabel = marketplaceSafetyText(locale, "messages");
+
   return (
     <div className="player-dashboard-bg player-marketplace-page">
       <div className={`app-shell marketplace-page ${styles.page}`}>
         <PlayerBreadcrumb items={[{ label: "Player", href: "/player" }, { label: t("nav.marketplace") }]} />
         {/* Header */}
         <div className="glass-section">
-          <div className={`marketplace-header ${styles.header}`}>
-            <h1 className={`section-title ${styles.title}`}>{t("nav.marketplace")}</h1>
-
-            <div className={`marketplace-actions marketplace-header-actions ${styles.actions}`}>
-              <Link className="btn" href="/player/marketplace/mine">
-                <List size={15} aria-hidden="true" />
-                {t("player.myListings")}
-              </Link>
-
-              <Link className="btn btn-primary" href="/player/marketplace/new">
-                <Plus size={15} aria-hidden="true" />
-                {t("player.newListing")}
-              </Link>
-            </div>
+          <h1 className={`section-title ${styles.title}`}>{t("nav.marketplace")}</h1>
+          <div className={`marketplace-header-actions ${styles.listingActions}`}>
+            <Link className="btn btn-primary" href={`/player/marketplace/new${childQuery}`}>
+              <Plus size={16} aria-hidden="true" />{t("player.newListing")}
+            </Link>
+            <Link className="btn" href={`/player/marketplace/mine${childQuery}`}>
+              <List size={16} aria-hidden="true" />{t("player.myListings")}
+            </Link>
+            <Link className="btn" href={`/player/marketplace/messages${childQuery}`}
+              aria-label={unreadCount > 0 ? `${inboxLabel}, ${unreadCount} ${marketplaceMessageText(locale, unreadCount === 1 ? "unreadOne" : "unreadMany")}` : undefined}>
+              <Mail size={16} aria-hidden="true" />{inboxLabel}
+              {unreadCount > 0 && <span className={styles.unreadBadge}>{unreadCount}</span>}
+            </Link>
           </div>
-
         </div>
 
         <div className={`glass-section ${styles.filterSection}`}>
@@ -254,7 +294,6 @@ export default function PlayerMarketplaceHome() {
           </div>
 
           <nav className={styles.supportNav} aria-label={t("nav.marketplace")}>
-            <Link href="/player/marketplace/messages"><Mail size={15} aria-hidden="true" />{marketplaceSafetyText(locale, "messages")}</Link>
             <Link href="/player/marketplace/blocked"><Ban size={15} aria-hidden="true" />{marketplaceSafetyText(locale, "blockedUsers")}</Link>
             <MarketplaceRulesButton />
           </nav>

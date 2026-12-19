@@ -103,6 +103,51 @@ test('deleting hides only your own copy, cancels its alerts and keeps reports; u
   } finally { await f.db.close(); }
 });
 
+test('unread counts follow the viewer, recipient and authorized clubs, even without notifications', async () => {
+  const f = await messaging();
+  try {
+    await f.guardian(5, 2, false);
+    const old = await f.send();
+    await f.db.query('update notification_recipients set is_read=true where user_id=$1', [id(2)]);
+    await f.db.exec(sql('20261229_marketplace_message_reads'));
+    const count = async (viewer, recipient = 2, club = 10) => Number((await f.db.query(
+      'select marketplace_unread_message_count($1,$2,$3) as n', [id(viewer), id(recipient), [id(club)]])).rows[0].n);
+    const read = (viewer, ids, club = 10) => f.db.query('select mark_marketplace_messages_read($1,$2,$3,$4)',
+      [id(viewer), id(2), [id(club)], ids]);
+    assert.equal(await count(2), 0);
+    assert.equal(await count(5), 1);
+
+    await f.db.query('insert into user_notification_preferences(user_id,receive_in_app) values($1,false),($2,false)', [id(2), id(5)]);
+    const next = await f.send(3, 3, 31);
+    assert.deepEqual(await f.recipients(next), []);
+    const outgoing = await f.reply(next);
+    assert.equal(await count(5), 2);
+    assert.equal(await count(2), 1);
+    assert.equal(await count(5, 2, 11), 0);
+    await read(5, [old, next], 11);
+    assert.equal(await count(5), 2);
+    await read(5, [old, old, outgoing]);
+    await read(5, [old]);
+    assert.equal(await count(5), 1);
+    assert.equal(await count(2), 1);
+    assert.equal(await count(3, 3), 1);
+    assert.equal((await f.db.query('select count(*)::int as n from marketplace_message_reads where message_id=$1', [outgoing])).rows[0].n, 0);
+    await f.remove(next, 2);
+    assert.equal(await count(5), 0);
+    await read(5, [next]);
+    await f.remove(next, 2, 2, false);
+    assert.equal(await count(5), 1);
+    await read(5, [next]);
+    assert.equal(await count(5), 0);
+    assert.equal(await count(2), 1);
+    const request = (await f.db.query("select (request_account_deletion($1,$2,'fixture@example.test','fr')).*",
+      [id(5), id(5).replaceAll('-', '').repeat(2)])).rows[0];
+    await f.db.query('select erase_account_data($1,$2)', [request.id, id(1)]);
+    assert.equal((await f.db.query('select count(*)::int n from marketplace_message_reads where viewer_id=$1', [id(5)])).rows[0].n, 0);
+    assert.equal(await count(2), 1);
+  } finally { await f.db.close(); }
+});
+
 test('blocking in either direction, revoked access and durable limits prevent replies; push claims are exclusive', async () => {
   const f=await messaging();
   try {
