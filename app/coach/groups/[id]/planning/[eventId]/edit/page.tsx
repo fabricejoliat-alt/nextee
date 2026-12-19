@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadCoachPlanningRoster } from "@/lib/coachPlanningRoster";
 import { coachEventEditSnapshot, coachEventSaveErrorKey, type CoachEventEditSnapshot } from "@/lib/coachEventEditor";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { ArrowLeft, Trash2, PlusCircle, Search, Users } from "lucide-react";
 import { createAppNotification } from "@/lib/notifications";
@@ -226,12 +227,10 @@ function fmtDateTimeRange(startIso: string, endIso: string | null, locale: strin
 
 export default function CoachEventEditPage() {
   const router = useRouter();
-  const params = useParams<{ id: string; eventId: string }>();
+  const { id: groupId, eventId } = useRouteIds();
   const { locale, t } = useI18n();
   const memberRoleLabel = useCallback((role: string | null | undefined) => t(`coach.form.role.${["owner","admin","manager","coach","player","parent","captain","staff"].includes(role ?? "") ? role : "member"}`), [t]);
   const eventTypeLabelLocalized = (value: string | null | undefined) => t(`coach.activity.${["training","interclub","camp","session","event"].includes(value ?? "") ? value : "event"}`);
-  const groupId = String(params?.id ?? "").trim();
-  const eventId = String(params?.eventId ?? "").trim();
 
   const [loading, setLoading] = useState(true);
   const [saving, setBusy] = useState(false);

@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { managerContentPresentation } from "@/lib/managerContentPresentation";
 import { managerLocaleTag } from "@/lib/managerLocale";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
-import { useParams, useSearchParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   ChevronRight,
@@ -172,7 +173,7 @@ export default function CampDetailPage() {
     not_registered: t("manager.content.notRegistered"),
   };
 
-  const campId = String(useParams<{ campId: string }>().campId ?? "");
+  const { campId } = useRouteIds();
   const search = useSearchParams();
   const tab = (search.get("tab") as Tab) || "overview";
   const [camp, setCamp] = useState<Camp | null>(null);

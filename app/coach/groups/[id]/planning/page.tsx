@@ -6,7 +6,7 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { ArrowLeft, PlusCircle, Trash2, Pencil, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -37,8 +37,8 @@ async function authHeaders() {
 
 export default function CoachGroupPlanningPage() {
   const { locale, t } = useI18n();
-  const params = useParams<{ id: string }>();
-  const groupId = String(params?.id ?? "").trim();
+  const { id: groupId } = useRouteIds();
+
   const [data, setData] = useState<CoachPlanningData | null>(null);
   const [loading, setLoading] = useRetainedLoading();
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadPlayerMarketplace } from '../lib/playerMarketplaceRead.ts';
+import { coachComponentHarness, deferred, flush, textContent } from './helpers/coachComponentHarness.ts';
 
 test('one marketplace response replaces context and item reads, without retaining results', async () => {
   const calls = [];
@@ -45,4 +46,44 @@ test('only a forbidden stored child is retried; an explicit forbidden selection 
   urls.length = 0;
   await assert.rejects(loadPlayerMarketplace({ token: 'parent', explicitChildId: 'forbidden', storedChildId: 'permitted', fetcher }), /Forbidden/);
   assert.equal(urls.length, 1);
+});
+
+test('listing detail loads the request-time ID when the client router still has a prerender placeholder', async (t) => {
+  const directory = 'app/player/marketplace/[itemId]';
+  const itemId = '8d740815-b833-4bf5-bfdf-a9ed5164ea31';
+  const placeholder = '%%drp:itemId:8a985539ef855%%';
+  const request = deferred();
+  const route = coachComponentHarness(directory + '/page.tsx', {
+    modules: {
+      'next/server': { connection: () => request.promise },
+      './MarketplaceDetailClient': { __esModule: true, default: 'detail', MarketplaceDetailLoading: 'loading' },
+    },
+  });
+  t.after(route.cleanup);
+  const resolveDetail = (id) => {
+    const { children } = route.render({ params: Promise.resolve({ itemId: id }) }).props;
+    return children.type(children.props);
+  };
+  const pending = resolveDetail(itemId);
+  assert.equal(await Promise.race([pending, flush().then(() => 'waiting')]), 'waiting');
+  request.resolve();
+  const resolved = await pending;
+  assert.equal(resolved.props.itemId, itemId);
+  assert.equal((await resolveDetail(placeholder)).props.itemId, null);
+
+  const paths = [];
+  const detail = coachComponentHarness(directory + '/MarketplaceDetailClient.tsx', {
+    props: resolved.props,
+    params: { itemId: placeholder },
+    modules: { '@/lib/effectivePlayer': { resolveEffectivePlayerContext: async () => ({ role: 'player' }) } },
+    fetch: async (url) => {
+      paths.push(new URL(url, 'http://localhost').pathname);
+      return Response.json({ item: { id: itemId, title: 'Putter junior', created_at: '2026-12-18' } });
+    },
+  });
+  t.after(detail.cleanup);
+  detail.render();
+  await flush();
+  assert.deepEqual(paths, ['/api/player/marketplace/' + itemId]);
+  assert.match(textContent(detail.render()), /Putter junior/);
 });

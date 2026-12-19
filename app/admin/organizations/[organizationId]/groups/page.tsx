@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import SuperAdminGuard from "@/components/admin/SuperAdminGuard";
 import OrganizationGroupsBoard from "@/components/admin/organizations/OrganizationGroupsBoard";
 
 export default function OrganizationGroupsPage() {
-  const params = useParams<{ organizationId: string }>();
-  const organizationId = params.organizationId;
+  const { organizationId } = useRouteIds();
 
   return (
     <SuperAdminGuard>

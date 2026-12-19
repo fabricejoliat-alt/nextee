@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -12,7 +12,7 @@ import styles from "../../OrderOfMerit.module.css";
 
 type Draft = { player_id:string; rank:string; note:string };
 export default function ManagerContestDetailPage() {
- const params=useParams<{contestId:string}>(),id=params.contestId;
+ const { contestId: id } = useRouteIds();
  const {t,locale}=useI18n();const tr=(key:string,values?:Record<string,string|number>)=>omText(t,key,values);
  const [loaded,setLoaded]=useState<(OmContestData&{id:string})|null>(null),[rows,setRows]=useState<Draft[]>([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
  const [validation,setValidation]=useState(""),[success,setSuccess]=useState(false),[dirty,setDirty]=useState(false);const generation=useRef(0);

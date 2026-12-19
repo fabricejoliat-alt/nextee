@@ -7,7 +7,7 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { supabase } from "@/lib/supabaseClient";
 import { CalendarDays, ChevronRight, Eye, PlusCircle, Save, Trash2 } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
@@ -112,8 +112,8 @@ function avatarNode(p?: ProfileLite | null) {
 
 export default function CoachGroupEditPage() {
   const { locale, t } = useI18n();
-  const params = useParams<{ id: string }>();
-  const groupId = String(params?.id ?? "");
+  const { id: groupId } = useRouteIds();
+
   const [loading, setLoading] = useRetainedLoading();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

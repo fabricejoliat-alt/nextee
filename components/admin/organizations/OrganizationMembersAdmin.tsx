@@ -4,7 +4,7 @@ import { adminFetch } from "@/lib/adminFetch";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { Building2, ChevronRight, Filter, Plus, Search, Settings2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import styles from "./OrganizationMembersAdmin.module.css";
@@ -36,8 +36,8 @@ function formatDate(date: string | null) {
 }
 
 export default function OrganizationMembersAdmin() {
-  const params = useParams<{ organizationId: string }>();
-  const organizationId = params.organizationId;
+  const { organizationId } = useRouteIds();
+
   const [club, setClub] = useState<Club | null>(null);
   const [managers, setManagers] = useState<ManagerMembership[]>([]);
   const [profilesById, setProfilesById] = useState<Record<string, Profile>>({});

@@ -5,7 +5,7 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { ArrowLeft, Bell, ExternalLink, MapPin } from "lucide-react";
 import dashboardStyles from "@/app/player/PlayerDashboard.module.css";
 import PlayerBreadcrumb from "@/components/player/PlayerBreadcrumb";
@@ -28,8 +28,8 @@ const levelLabels:Record<string,string>={internal:"Interne",club:"Club",regional
 
 export default function CompetitionDetailPage(){
   const {locale}=useI18n();
-  const params=useParams<{eventId:string}>();
-  const eventId=String(params?.eventId??"").trim();
+  const { eventId } = useRouteIds();
+
   const [data,setData]=useState<Payload|null>(null);
   const [loading,setLoading]=useRetainedLoading();
   const [error,setError]=useState<string|null>(null);

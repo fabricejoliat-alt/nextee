@@ -9,7 +9,8 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PlayerPassport from "@/components/passport/PlayerPassport";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { dashboardTrainingPeriod } from "@/lib/coachPlayerDashboard";
 import { useRememberedPeriod } from "@/lib/useRememberedPeriod";
@@ -686,9 +687,9 @@ export default function GolfDashboardPage() {
   const { t, locale } = useI18n();
   const { formatDuration } = useTrainingDurationDisplay();
   const dateLocale = pickLocaleText(locale, "fr-CH", "en-US");
-  const params = useParams<{ playerId: string }>();
+  const { playerId } = useRouteIds();
   const searchParams = useSearchParams();
-  const playerId = String(params?.playerId ?? "").trim();
+
   const returnToParam = String(searchParams.get("returnTo") ?? "").trim();
   const returnHref = useMemo(() => {
     if (returnToParam.startsWith("/coach/")) return returnToParam;

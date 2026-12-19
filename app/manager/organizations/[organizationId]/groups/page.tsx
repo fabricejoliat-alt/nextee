@@ -1,10 +1,10 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import OrganizationGroupsBoard from "@/components/admin/organizations/OrganizationGroupsBoard";
 
 export default function ManagerOrganizationGroupsPage() {
-  const params = useParams<{ organizationId: string }>();
-  const organizationId = params.organizationId;
+  const { organizationId } = useRouteIds();
+
   return <OrganizationGroupsBoard organizationId={organizationId} />;
 }

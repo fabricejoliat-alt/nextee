@@ -5,7 +5,8 @@ import { adminFetch } from "@/lib/adminFetch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams, useRouter } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronRight, ImagePlus, Save, Trash2, Users } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import styles from "./OrganizationSettingsAdmin.module.css";
@@ -33,7 +34,7 @@ const Textarea = ({ label, name, hint, settings, onChange }: SettingsControlProp
 const Section = ({ title, description, children }: { title: string; description: string; children: React.ReactNode }) => <section className={styles.section}><div className={styles.sectionHeading}><h2>{title}</h2><p>{description}</p></div>{children}</section>;
 
 export default function OrganizationSettingsAdmin() {
-  const { organizationId } = useParams<{ organizationId: string }>();
+  const { organizationId } = useRouteIds();
   const router = useRouter();
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [settings, setSettings] = useState<Settings>(initialSettings);

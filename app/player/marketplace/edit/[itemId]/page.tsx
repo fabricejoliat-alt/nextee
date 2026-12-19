@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye, List } from "lucide-react";
 import styles from "../../Marketplace.module.css";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { resolveEffectivePlayerContext } from "@/lib/effectivePlayer";
 import { CompactLoadingBlock } from "@/components/ui/LoadingBlocks";
@@ -14,7 +15,6 @@ import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { optimizeUploadFile } from "@/lib/clientUploadFiles";
 import { marketplaceSafetyText } from "@/lib/marketplaceSafetyLabels";
 import PlayerBreadcrumb from "@/components/player/PlayerBreadcrumb";
-import { getRouteParam } from "@/lib/routeParams";
 import { MARKETPLACE_CONDITIONS, marketplaceConditionLabel } from "@/lib/marketplaceLabels";
 
 const MAX_IMAGES = 5;
@@ -78,23 +78,10 @@ type UIImg =
       url: string; // objectURL
     };
 
-function getIdFromPathname(pathname: string): string | null {
-  const parts = pathname.split("?")[0].split("#")[0].split("/").filter(Boolean);
-  const last = parts[parts.length - 1];
-  if (!last || last === "edit") return null;
-  return last;
-}
-
 export default function MarketplaceEditPage() {
   const { t, locale } = useI18n();
-  const params = useParams<{ itemId: string | string[] }>();
-  const pathname = usePathname();
+  const { itemId } = useRouteIds();
   const router = useRouter();
-
-  const itemId = useMemo(() => {
-    const fromParams = getRouteParam(params?.itemId);
-    return fromParams ?? getIdFromPathname(pathname);
-  }, [params, pathname]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

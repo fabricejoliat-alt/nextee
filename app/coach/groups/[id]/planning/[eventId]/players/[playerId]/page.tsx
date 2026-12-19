@@ -6,7 +6,7 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { supabase } from "@/lib/supabaseClient";
 import { ArrowLeft, Mountain, Smile, Target } from "lucide-react";
@@ -211,10 +211,7 @@ function StatBar({ icon, label, value }: { icon: ReactNode; label: string; value
 
 export default function CoachEventPlayerDetailPage() {
   const { t, locale } = useI18n();
-  const params = useParams<{ id: string; eventId: string; playerId: string }>();
-  const groupId = String(params?.id ?? "").trim();
-  const eventId = String(params?.eventId ?? "").trim();
-  const playerId = String(params?.playerId ?? "").trim();
+  const { id: groupId, eventId, playerId } = useRouteIds();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

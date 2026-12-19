@@ -5,7 +5,8 @@ import { organizationFetch as fetch } from "@/lib/organizationFetch";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams, useSearchParams } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useSearchParams } from "next/navigation";
 import {
   Check,
   CheckCircle2,
@@ -146,10 +147,9 @@ function formatMoment(value: string, locale: string) {
 }
 
 export default function CoachTrainingDebriefPage() {
-  const params = useParams<{ id: string; eventId: string }>();
+  const { id: groupId, eventId } = useRouteIds();
   const requestedPlayerId = useSearchParams().get("playerId");
-  const groupId = String(params?.id ?? "").trim();
-  const eventId = String(params?.eventId ?? "").trim();
+
   const { locale, t } = useI18n();
 
   const [loading, setLoading] = useState(true);

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 
@@ -77,11 +78,8 @@ function nameOf(first: string | null, last: string | null) {
 
 export default function CoachPlayerStructurePage() {
   const router = useRouter();
-  const params = useParams<{ id: string; eventId: string; playerId: string }>();
+  const { id: groupId, eventId, playerId } = useRouteIds();
   const { t } = useI18n();
-  const groupId = String(params?.id ?? "").trim();
-  const eventId = String(params?.eventId ?? "").trim();
-  const playerId = String(params?.playerId ?? "").trim();
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

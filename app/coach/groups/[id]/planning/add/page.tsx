@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CoachListSkeleton from "@/components/coach/CoachListSkeleton";
 import { coachEventSaveErrorKey, coachCreationErrorIsDefinite } from "@/lib/coachEventEditor";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouteIds } from "@/components/navigation/RouteIdsProvider";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { coachDateLocale, coachText } from "@/lib/i18n/coachMessages";
@@ -208,9 +209,8 @@ function avatarNode(p?: ProfileLite | null) {
 export default function CoachGroupPlanningPage() {
   const { locale, t } = useI18n();
   const memberRoleLabel = useCallback((role: string | null | undefined) => t(`coach.form.role.${["owner","admin","manager","coach","player","parent","captain","staff"].includes(role ?? "") ? role : "member"}`), [t]);
-  const params = useParams<{ id: string }>();
+  const { id: groupId } = useRouteIds();
   const router = useRouter();
-  const groupId = String(params?.id ?? "").trim();
 
   const [loading, setLoading] = useState(true);
   const [saving, setBusy] = useState(false);
