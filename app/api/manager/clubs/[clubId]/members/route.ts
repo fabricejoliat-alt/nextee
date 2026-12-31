@@ -1,4 +1,5 @@
 import { readGolfStages } from "@/lib/server/golfStages";
+import { allJuniorFieldValues } from "@/lib/server/juniorFieldPages";
 import { isValidPassword } from "@/lib/passwordPolicy";
 import { encodeMemberFieldValue, decodeMemberFieldValue, type MemberFieldValue } from "@/lib/memberFieldValues";
 import { requireManagerClub, isPlatformAccount } from "@/lib/server/managerAccess";
@@ -263,11 +264,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
 
     const valuesByMemberId = new Map<string, Record<string, MemberFieldValue>>();
     if (memberIds.length > 0 && customFieldIds.length > 0) {
-      const { data: valueRows, error: valuesError } = await supabaseAdmin
+      const { data: valueRows, error: valuesError } = await allJuniorFieldValues((from,to)=>supabaseAdmin
         .from("club_member_player_field_values")
         .select("club_member_id,field_id,value_text,value_bool,value_option")
         .in("club_member_id", memberIds)
-        .in("field_id", customFieldIds);
+        .in("field_id", customFieldIds)
+        .order("club_member_id").order("field_id").range(from,to));
       if (valuesError) return NextResponse.json({ error: valuesError.message }, { status: 400 });
 
       for (const row of valueRows ?? []) {

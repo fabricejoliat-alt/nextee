@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n/AppI18nProvider";
 import { ListLoadingBlock } from "@/components/ui/LoadingBlocks";
 import AccessibleDialog from "@/components/ui/AccessibleDialog";
 import ManagerClubSelect from "./ManagerClubSelect";
+import JuniorExport from "./JuniorExport";
 import { useManagerClubSelection } from "./useManagerClubSelection";
 import { managerHeaders, useManagerResource } from "./useManagerResource";
 import type { OrganizationStatus, OrganizationType } from "@/lib/organizationPolicy";
@@ -84,6 +85,10 @@ export default function OrganizationRosterWorkspace() {
       <div className={styles.context}><ManagerClubSelect clubs={scope.clubs} clubId={orgId} onChange={scope.setClubId} disabled={busy}/></div>
     </header>
     {isAcademy&&<div className={styles.headerActions}>
+      {resource.data && <JuniorExport key={orgId + ":" + season} clubId={orgId} clubName={resource.data.organization.name}
+        seasonId={season === "all" ? "" : season} seasonName={resource.data.seasons.find(s => s.id === season)?.name ?? ""}
+        filteredIds={rows.filter(r => r.status === "active").map(r => r.player_id)} academy className={styles.secondaryButton}
+        disabled={busy || resource.loading || !!resource.error} />}
       <button type="button" className={styles.primaryButton} disabled={busy||resource.loading||!activePartners.length} onClick={()=>open("partner")}><Plus size={16} aria-hidden="true"/>{orgText("addPartner")}</button>
       <button type="button" className={styles.secondaryButton} disabled={busy||resource.loading} onClick={()=>open("external")}><UserPlus size={16} aria-hidden="true"/>{orgText("addExternal")}</button>
     </div>}

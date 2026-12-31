@@ -4,6 +4,7 @@ import { stageLabel, type GolfStage } from "@/lib/golfStage";
 
 import Link from "next/link";
 import JuniorWarning from "./JuniorWarning";
+import JuniorExport from "./JuniorExport";
 import { isMinorJunior } from "@/lib/juniorWarnings";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -79,6 +80,9 @@ export default function PlayersManagementPage() {
       <label className="groups-season-nav-select"><select aria-label={t("common.club")} value={clubId} onChange={(event) => selectClub(event.target.value)} disabled={clubsResource.loading || !clubs.length}>{!clubId ? <option value="">{t("manager.chooseClub")}</option> : null}{clubs.map((club) => <option key={club.id} value={club.id}>{club.name || t("common.club")}</option>)}</select></label>
       <label className="groups-season-nav-select"><select aria-label={t("manager.season")} value={seasonId} onChange={(event) => selectSeason(event.target.value)} disabled={!directoryReady || seasons.length === 0}>{seasons.length === 0 ? <option value="">{t("manager.noSeason")}</option> : null}{seasons.map((season) => <option key={season.id} value={season.id}>{season.name}{season.is_current ? t("manager.settings.seasons.currentSuffix") : ""}</option>)}</select></label>
       {clubId ? <Link className="btn" href={`/manager/user-management/players/import?club=${clubId}`}><Upload size={14} />{t("manager.administration.players.import")}</Link> : null}
+      {clubId ? <JuniorExport key={clubId + ":" + seasonId} clubId={clubId} clubName={clubs.find(c => c.id === clubId)?.name ?? ""}
+        seasonId={seasonId} seasonName={seasons.find(s => s.id === seasonId)?.name ?? ""} filteredIds={rows.map(({member}) => member.user_id)}
+        disabled={!directoryReady || Boolean(seasonId && !recordsReady)} /> : null}
       {clubId ? <Link className="btn" href={`/manager/user-management/players/new?club=${clubId}${seasonId ? `&season=${seasonId}` : ""}`}><Plus size={14} />{t("manager.administration.players.add")}</Link> : null}
     </div></div>
     {error ? <div role="alert" className={styles.errorAlert}>{managerAdministrationFeedback(t, error)}</div> : null}

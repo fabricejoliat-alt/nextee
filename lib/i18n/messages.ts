@@ -9,6 +9,7 @@ import { managerEditorMessages } from "./managerEditorMessages.ts";
 import { managerPlanningMessages } from "./managerPlanningMessages.ts";
 import { managerGroupMessages } from "./managerGroupMessages.ts";
 import { managerJuniorMessages } from "./managerJuniorMessages.ts";
+import { managerExportMessages } from "./managerExportMessages.ts";
 import { managerAdministrationMessages } from "./managerAdministrationMessages.ts";
 import { managerSettingsMessages } from "./managerSettingsMessages.ts";
 import { managerProfileMessages } from "./managerProfileMessages.ts";
@@ -1984,6 +1985,7 @@ for (const locale of ["fr", "en", "de", "it"] as const) Object.assign(messages[l
 
 for (const locale of ["fr", "en", "de", "it"] as const) Object.assign(messages[locale], managerAdministrationMessages[locale]);
 for (const locale of ["fr", "en", "de", "it"] as const) Object.assign(messages[locale], managerJuniorMessages[locale]);
+for (const locale of ["fr", "en", "de", "it"] as const) Object.assign(messages[locale], managerExportMessages[locale]);
 
 for (const locale of ["fr", "en", "de", "it"] as const) Object.assign(messages[locale], managerGroupMessages[locale]);
 

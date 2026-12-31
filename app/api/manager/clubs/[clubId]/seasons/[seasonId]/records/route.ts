@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { allJuniorFieldValues } from "@/lib/server/juniorFieldPages";
 
 const env = (name: string) => { const value = process.env[name]; if (!value) throw new Error(`Missing env var: ${name}`); return value; };
 const allowed = new Set(["course_label", "group_id", "registration_status", "membership_status", "playing_right_status"]);
@@ -32,7 +33,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ clubId: str
     if (error) throw error;
     const recordIds = (data ?? []).map((record: { id: string }) => record.id);
     const { data: customValues, error: customValuesError } = recordIds.length
-      ? await db.from("club_player_season_field_values").select("club_player_season_record_id,field_id,value_json").in("club_player_season_record_id", recordIds)
+      ? await allJuniorFieldValues((from,to)=>db.from("club_player_season_field_values")
+          .select("club_player_season_record_id,field_id,value_json").in("club_player_season_record_id", recordIds)
+          .order("club_player_season_record_id").order("field_id").range(from,to))
       : { data: [], error: null };
     if (customValuesError) throw customValuesError;
     const valuesByRecord = new Map<string, Record<string, unknown>>();
